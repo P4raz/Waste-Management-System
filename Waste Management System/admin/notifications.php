@@ -1,6 +1,6 @@
 <?php
 // =============================================
-// ADMIN NOTIFICATIONS MANAGEMENT
+// ADMIN NOTIFICATIONS - COMPLETE REWRITE
 // =============================================
 
 require_once __DIR__ . '/../includes/config.php';
@@ -13,124 +13,255 @@ $db = db();
 $areas = $db->fetchAll("SELECT area_id, area_name FROM areas WHERE is_active = 1 ORDER BY area_name");
 
 // Handle actions
-$action = isset($_GET['action']) ? $_GET['action'] : '';
-$notificationId = isset($_GET['id']) ? (int)$_GET['id'] : 0;
-
-// Handle form submissions
 $message = '';
 $messageType = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (isset($_POST['action'])) {
-        switch ($_POST['action']) {
-            case 'create':
-            case 'update':
-                $title = trim($_POST['title'] ?? '');
-                $messageText = trim($_POST['message'] ?? '');
-                $type = $_POST['type'] ?? 'general';
-                $priority = $_POST['priority'] ?? 'medium';
-                $targetArea = $_POST['target_area'] ?? '';
-                $scheduledFor = $_POST['scheduled_for'] ?? '';
-                $status = $_POST['status'] ?? 'draft';
+    $action = isset($_POST['action']) ? $_POST['action'] : '';
+    $notificationId = isset($_POST['notification_id']) ? (int)$_POST['notification_id'] : 0;
+
+    switch ($action) {
+        case 'create':
+            $title = trim($_POST['title'] ?? '');
+            $messageText = trim($_POST['message'] ?? '');
+            $type = $_POST['type'] ?? 'general';
+            $priority = $_POST['priority'] ?? 'medium';
+            $targetArea = isset($_POST['target_area']) ? (int)$_POST['target_area'] : 0;
+            $scheduledFor = $_POST['scheduled_for'] ?? '';
+            $status = $_POST['status'] ?? 'draft';
+            
+            if (empty($title) || empty($messageText)) {
+                $message = 'Title and message are required.';
+                $messageType = 'error';
+                break;
+            }
+            
+            // Insert notification
+            $data = [
+                'title' => $title,
+                'message' => $messageText,
+                'type' => $type,
+                'priority' => $priority,
+                'target_area_id' => $targetArea > 0 ? $targetArea : null,
+                'scheduled_for' => $scheduledFor ?: null,
+                'status' => $scheduledFor ? 'scheduled' : ($status === 'sent' ? 'sent' : 'draft'),
+                'created_by' => $user['user_id'],
+                'is_active' => 1,
+                'created_at' => date('Y-m-d H:i:s')
+            ];
+            
+            $notificationId = $db->insert('notifications', $data);
+            
+            if ($notificationId) {
+                $message = 'Notification created successfully!';
+                $messageType = 'success';
                 
-                if (empty($title) || empty($messageText)) {
-                    $message = 'Title and message are required.';
-                    $messageType = 'error';
+                // If status is 'sent', send immediately
+                if ($status === 'sent') {
+                    $sentCount = sendNotificationToUsers($notificationId);
+                    $message .= ' Sent to ' . $sentCount . ' users!';
                 } else {
-                    $data = [
-                        'title' => $title,
-                        'message' => $messageText,
-                        'type' => $type,
-                        'priority' => $priority,
-                        'target_area_id' => $targetArea ? (int)$targetArea : null,
-                        'scheduled_for' => $scheduledFor ?: null,
-                        'status' => $scheduledFor ? 'scheduled' : $status,
-                        'created_by' => $user['user_id']
-                    ];
-                    
-                    if ($_POST['action'] === 'create') {
-                        $result = $db->insert('notifications', $data);
-                        if ($result) {
-                            $message = 'Notification created successfully!';
-                            $messageType = 'success';
-                        } else {
-                            $message = 'Failed to create notification.';
-                            $messageType = 'error';
-                        }
-                    } else {
-                        $result = $db->update(
-                            'notifications',
-                            $data,
-                            'notification_id = :id',
-                            ['id' => $notificationId]
-                        );
-                        if ($result) {
-                            $message = 'Notification updated successfully!';
-                            $messageType = 'success';
-                        } else {
-                            $message = 'Failed to update notification.';
-                            $messageType = 'error';
-                        }
-                    }
+                    $message .= ' Ready to send.';
                 }
+            } else {
+                $message = 'Failed to create notification.';
+                $messageType = 'error';
+            }
+            break;
+            
+        case 'update':
+            $title = trim($_POST['title'] ?? '');
+            $messageText = trim($_POST['message'] ?? '');
+            $type = $_POST['type'] ?? 'general';
+            $priority = $_POST['priority'] ?? 'medium';
+            $targetArea = isset($_POST['target_area']) ? (int)$_POST['target_area'] : 0;
+            $scheduledFor = $_POST['scheduled_for'] ?? '';
+            $status = $_POST['status'] ?? 'draft';
+            
+            if (empty($title) || empty($messageText)) {
+                $message = 'Title and message are required.';
+                $messageType = 'error';
                 break;
-                
-            case 'delete':
-                $result = $db->update(
-                    'notifications',
-                    ['is_active' => 0],
-                    'notification_id = :id',
-                    ['id' => $notificationId]
-                );
-                if ($result) {
-                    $message = 'Notification deleted successfully!';
-                    $messageType = 'success';
-                } else {
-                    $message = 'Failed to delete notification.';
-                    $messageType = 'error';
-                }
-                break;
-                
-            case 'send':
-                $notification = $db->fetch(
-                    "SELECT * FROM notifications WHERE notification_id = ?",
-                    [$notificationId]
-                );
-                if ($notification) {
-                    // Get target users
-                    $where = "is_active = 1 AND is_verified = 1";
-                    $params = [];
-                    if ($notification['target_area_id']) {
-                        $where .= " AND area_id = ?";
-                        $params[] = $notification['target_area_id'];
-                    }
-                    $users = $db->fetchAll(
-                        "SELECT user_id FROM users WHERE {$where}",
-                        $params
-                    );
-                    
-                    foreach ($users as $u) {
-                        $db->insert('notification_delivery', [
-                            'notification_id' => $notificationId,
-                            'user_id' => $u['user_id'],
-                            'delivery_method' => 'in_app',
-                            'status' => 'pending'
-                        ]);
-                    }
-                    
-                    $db->update(
-                        'notifications',
-                        ['status' => 'sent', 'sent_at' => date('Y-m-d H:i:s')],
-                        'notification_id = :id',
-                        ['id' => $notificationId]
-                    );
-                    
-                    $message = 'Notification sent to ' . count($users) . ' users!';
-                    $messageType = 'success';
-                }
-                break;
+            }
+            
+            $data = [
+                'title' => $title,
+                'message' => $messageText,
+                'type' => $type,
+                'priority' => $priority,
+                'target_area_id' => $targetArea > 0 ? $targetArea : null,
+                'scheduled_for' => $scheduledFor ?: null,
+                'status' => $scheduledFor ? 'scheduled' : ($status === 'sent' ? 'sent' : 'draft')
+            ];
+            
+            $result = $db->update(
+                'notifications',
+                $data,
+                'notification_id = :id',
+                ['id' => $notificationId]
+            );
+            
+            if ($result) {
+                $message = 'Notification updated successfully!';
+                $messageType = 'success';
+            } else {
+                $message = 'Failed to update notification.';
+                $messageType = 'error';
+            }
+            break;
+            
+        case 'send':
+            $sentCount = sendNotificationToUsers($notificationId);
+            if ($sentCount !== false) {
+                $message = 'Notification sent to ' . $sentCount . ' users!';
+                $messageType = 'success';
+            } else {
+                $message = 'Failed to send notification. Please try again.';
+                $messageType = 'error';
+            }
+            break;
+            
+        case 'delete':
+            $result = $db->update(
+                'notifications',
+                ['is_active' => 0],
+                'notification_id = :id',
+                ['id' => $notificationId]
+            );
+            if ($result) {
+                $message = 'Notification deleted successfully!';
+                $messageType = 'success';
+            } else {
+                $message = 'Failed to delete notification.';
+                $messageType = 'error';
+            }
+            break;
+    }
+}
+
+// =============================================
+// FUNCTION TO SEND NOTIFICATION TO USERS
+// =============================================
+function sendNotificationToUsers($notificationId) {
+    global $db, $user;
+    
+    // Get notification details
+    $notification = $db->fetch(
+        "SELECT * FROM notifications WHERE notification_id = ?",
+        [$notificationId]
+    );
+    
+    if (!$notification) {
+        return false;
+    }
+    
+    // Build query to get target users
+    $sql = "SELECT user_id, notification_preferences FROM users WHERE is_active = 1 AND is_verified = 1";
+    $params = [];
+    
+    // If target area is specified, only send to users in that area
+    if ($notification['target_area_id']) {
+        $sql .= " AND area_id = ?";
+        $params[] = $notification['target_area_id'];
+    }
+    
+    $users = $db->fetchAll($sql, $params);
+    
+    if (empty($users)) {
+        return 0;
+    }
+    
+    $sentCount = 0;
+    
+    foreach ($users as $u) {
+        // Decode preferences
+        $preferences = json_decode($u['notification_preferences'], true);
+        if (!$preferences) {
+            $preferences = ['sms' => true, 'email' => true, 'in_app' => true];
+        }
+        
+        // Check if delivery already exists
+        $existing = $db->fetch(
+            "SELECT delivery_id FROM notification_delivery 
+             WHERE notification_id = ? AND user_id = ? AND delivery_method = 'in_app'",
+            [$notificationId, $u['user_id']]
+        );
+        
+        // In-app notification
+        if (!$existing) {
+            $result = $db->insert('notification_delivery', [
+                'notification_id' => $notificationId,
+                'user_id' => $u['user_id'],
+                'delivery_method' => 'in_app',
+                'status' => 'pending',
+                'created_at' => date('Y-m-d H:i:s')
+            ]);
+            
+            if ($result) {
+                $sentCount++;
+            }
+        } else {
+            // Update existing to pending if not read
+            $db->update(
+                'notification_delivery',
+                ['status' => 'pending', 'read_at' => null],
+                'delivery_id = :id',
+                ['id' => $existing['delivery_id']]
+            );
+            $sentCount++;
+        }
+        
+        // SMS notification (if user prefers)
+        if (isset($preferences['sms']) && $preferences['sms']) {
+            $existingSms = $db->fetch(
+                "SELECT delivery_id FROM notification_delivery 
+                 WHERE notification_id = ? AND user_id = ? AND delivery_method = 'sms'",
+                [$notificationId, $u['user_id']]
+            );
+            
+            if (!$existingSms) {
+                $db->insert('notification_delivery', [
+                    'notification_id' => $notificationId,
+                    'user_id' => $u['user_id'],
+                    'delivery_method' => 'sms',
+                    'status' => 'pending',
+                    'created_at' => date('Y-m-d H:i:s')
+                ]);
+            }
+        }
+        
+        // Email notification (if user prefers)
+        if (isset($preferences['email']) && $preferences['email']) {
+            $existingEmail = $db->fetch(
+                "SELECT delivery_id FROM notification_delivery 
+                 WHERE notification_id = ? AND user_id = ? AND delivery_method = 'email'",
+                [$notificationId, $u['user_id']]
+            );
+            
+            if (!$existingEmail) {
+                $db->insert('notification_delivery', [
+                    'notification_id' => $notificationId,
+                    'user_id' => $u['user_id'],
+                    'delivery_method' => 'email',
+                    'status' => 'pending',
+                    'created_at' => date('Y-m-d H:i:s')
+                ]);
+            }
         }
     }
+    
+    // Update notification status
+    $db->update(
+        'notifications',
+        [
+            'status' => 'sent', 
+            'sent_at' => date('Y-m-d H:i:s')
+        ],
+        'notification_id = :id',
+        ['id' => $notificationId]
+    );
+    
+    return $sentCount;
 }
 
 // Pagination
@@ -140,13 +271,16 @@ $offset = ($page - 1) * $limit;
 
 // Get total count
 $totalCount = $db->fetch("SELECT COUNT(*) as count FROM notifications WHERE is_active = 1");
-$totalPages = ceil($totalCount['count'] / $limit);
+$totalCount = ($totalCount && isset($totalCount['count'])) ? $totalCount['count'] : 0;
+$totalPages = $totalCount > 0 ? ceil($totalCount / $limit) : 1;
 
 // Get notifications
 $notifications = $db->fetchAll(
-    "SELECT n.*, u.full_name as creator_name 
+    "SELECT n.*, u.full_name as creator_name,
+            a.area_name as target_area_name
      FROM notifications n
      LEFT JOIN users u ON n.created_by = u.user_id
+     LEFT JOIN areas a ON n.target_area_id = a.area_id
      WHERE n.is_active = 1
      ORDER BY n.created_at DESC
      LIMIT ? OFFSET ?",
@@ -155,10 +289,10 @@ $notifications = $db->fetchAll(
 
 // Get notification for editing
 $editNotification = null;
-if ($action === 'edit' && $notificationId) {
+if (isset($_GET['edit']) && $_GET['edit']) {
     $editNotification = $db->fetch(
         "SELECT * FROM notifications WHERE notification_id = ? AND is_active = 1",
-        [$notificationId]
+        [(int)$_GET['edit']]
     );
 }
 
@@ -169,6 +303,7 @@ foreach ($notifications as &$notif) {
             COUNT(*) as total,
             SUM(CASE WHEN status = 'sent' THEN 1 ELSE 0 END) as sent,
             SUM(CASE WHEN status = 'read' THEN 1 ELSE 0 END) as read_count,
+            SUM(CASE WHEN delivery_method = 'in_app' THEN 1 ELSE 0 END) as in_app_count,
             SUM(CASE WHEN delivery_method = 'sms' THEN 1 ELSE 0 END) as sms_count,
             SUM(CASE WHEN delivery_method = 'email' THEN 1 ELSE 0 END) as email_count
          FROM notification_delivery
@@ -186,7 +321,7 @@ function getStatusBadge($status) {
         'failed' => '<span class="badge badge-rejected"><i class="fas fa-times-circle"></i> Failed</span>',
         'cancelled' => '<span class="badge badge-default"><i class="fas fa-ban"></i> Cancelled</span>'
     ];
-    return $badges[$status] ?? '<span class="badge badge-default">' . ucfirst($status) . '</span>';
+    return isset($badges[$status]) ? $badges[$status] : '<span class="badge badge-default">' . ucfirst($status) . '</span>';
 }
 
 function getPriorityBadge($priority) {
@@ -196,7 +331,7 @@ function getPriorityBadge($priority) {
         'medium' => '<span class="badge badge-medium"><i class="fas fa-minus"></i> Medium</span>',
         'low' => '<span class="badge badge-low"><i class="fas fa-arrow-down"></i> Low</span>'
     ];
-    return $badges[$priority] ?? '';
+    return isset($badges[$priority]) ? $badges[$priority] : '';
 }
 
 function getNotificationTypeLabel($type) {
@@ -208,7 +343,7 @@ function getNotificationTypeLabel($type) {
         'event' => 'Event',
         'alert' => 'Alert'
     ];
-    return $labels[$type] ?? ucfirst(str_replace('_', ' ', $type));
+    return isset($labels[$type]) ? $labels[$type] : ucfirst(str_replace('_', ' ', $type));
 }
 
 function getNotificationIcon($type) {
@@ -220,7 +355,14 @@ function getNotificationIcon($type) {
         'event' => 'fa-calendar-check',
         'alert' => 'fa-bell'
     ];
-    return $icons[$type] ?? 'fa-bell';
+    return isset($icons[$type]) ? $icons[$type] : 'fa-bell';
+}
+
+function formatDate($date, $format = 'M d, Y H:i') {
+    if (empty($date)) return '';
+    $timestamp = is_numeric($date) ? (int)$date : strtotime($date);
+    if ($timestamp === false || $timestamp === -1) return '';
+    return date($format, $timestamp);
 }
 ?>
 <!DOCTYPE html>
@@ -408,7 +550,7 @@ function getNotificationIcon($type) {
 
         .dropdown-menu a i { width: 20px; text-align: center; }
         .dropdown-menu hr { border: none; border-top: 1px solid #e8e8e8; margin: 4px 0; }
-        .dropdown-menu .logout-link { color: #d32f2f; }
+        .dropdown-menu .logout-link { color: #d32f2f; cursor: pointer; }
         .dropdown-menu .logout-link:hover { background: #ffebee; color: #d32f2f; }
 
         .page-container {
@@ -438,229 +580,36 @@ function getNotificationIcon($type) {
         .page-header-left h1 i { color: #2e7d32; }
         .page-header-left .subtitle { color: #6c757d; font-size: 14px; margin-top: 2px; }
 
-        .btn-primary {
-            padding: 10px 24px;
-            background: #2e7d32;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            font-family: 'Inter', sans-serif;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            text-decoration: none;
-        }
+        .btn-primary { padding: 10px 24px; background: #2e7d32; color: white; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; font-family: 'Inter', sans-serif; cursor: pointer; transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+        .btn-primary:hover { background: #1b5e20; transform: translateY(-2px); box-shadow: 0 8px 25px rgba(46, 125, 50, 0.3); }
+        .btn-secondary { padding: 10px 24px; background: #e8e8e8; color: #4a4a4a; border: none; border-radius: 10px; font-size: 14px; font-weight: 600; font-family: 'Inter', sans-serif; cursor: pointer; transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+        .btn-secondary:hover { background: #d5d5d5; }
 
-        .btn-primary:hover {
-            background: #1b5e20;
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(46, 125, 50, 0.3);
-        }
-
-        .btn-secondary {
-            padding: 10px 24px;
-            background: #e8e8e8;
-            color: #4a4a4a;
-            border: none;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            font-family: 'Inter', sans-serif;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            text-decoration: none;
-        }
-
-        .btn-secondary:hover {
-            background: #d5d5d5;
-        }
-
-        .btn-danger {
-            padding: 10px 24px;
-            background: #d32f2f;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            font-family: 'Inter', sans-serif;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            text-decoration: none;
-        }
-
-        .btn-danger:hover {
-            background: #b71c1c;
-            transform: translateY(-2px);
-        }
-
-        .btn-success {
-            padding: 10px 24px;
-            background: #2e7d32;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-size: 14px;
-            font-weight: 600;
-            font-family: 'Inter', sans-serif;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            text-decoration: none;
-        }
-
-        .btn-success:hover {
-            background: #1b5e20;
-            transform: translateY(-2px);
-        }
-
-        .card {
-            background: white;
-            border-radius: 16px;
-            padding: 24px;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
-            border: 1px solid rgba(0, 0, 0, 0.04);
-            margin-bottom: 24px;
-        }
-
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 16px;
-        }
-
-        .card-header h3 {
-            font-size: 18px;
-            font-weight: 700;
-            color: #1a1a1a;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
+        .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04); border: 1px solid rgba(0, 0, 0, 0.04); margin-bottom: 24px; }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .card-header h3 { font-size: 18px; font-weight: 700; color: #1a1a1a; display: flex; align-items: center; gap: 10px; }
         .card-header h3 i { color: #2e7d32; }
 
-        .form-group {
-            margin-bottom: 18px;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 6px;
-            font-weight: 600;
-            font-size: 14px;
-            color: #1a1a1a;
-        }
-
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; color: #1a1a1a; }
         .form-group label .required { color: #d32f2f; }
+        .form-group input, .form-group select, .form-group textarea { width: 100%; padding: 10px 14px; border: 2px solid #e8e8e8; border-radius: 10px; font-size: 14px; font-family: 'Inter', sans-serif; transition: all 0.3s ease; background: #f8faf8; }
+        .form-group input:focus, .form-group select:focus, .form-group textarea:focus { outline: none; border-color: #2e7d32; background: white; box-shadow: 0 0 0 4px rgba(46, 125, 50, 0.08); }
+        .form-group textarea { resize: vertical; min-height: 120px; }
 
-        .form-group input,
-        .form-group select,
-        .form-group textarea {
-            width: 100%;
-            padding: 10px 14px;
-            border: 2px solid #e8e8e8;
-            border-radius: 10px;
-            font-size: 14px;
-            font-family: 'Inter', sans-serif;
-            transition: all 0.3s ease;
-            background: #f8faf8;
-        }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
-        .form-group input:focus,
-        .form-group select:focus,
-        .form-group textarea:focus {
-            outline: none;
-            border-color: #2e7d32;
-            background: white;
-            box-shadow: 0 0 0 4px rgba(46, 125, 50, 0.08);
-        }
-
-        .form-group textarea {
-            resize: vertical;
-            min-height: 120px;
-        }
-
-        .form-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 16px;
-        }
-
-        .alert {
-            padding: 14px 18px;
-            border-radius: 10px;
-            margin-bottom: 16px;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .alert-success {
-            background: #e8f5e9;
-            color: #1b5e20;
-            border: 1px solid #a5d6a7;
-        }
-
-        .alert-error {
-            background: #ffebee;
-            color: #b71c1c;
-            border: 1px solid #ef9a9a;
-        }
-
+        .alert { padding: 14px 18px; border-radius: 10px; margin-bottom: 16px; font-size: 14px; display: flex; align-items: center; gap: 12px; }
+        .alert-success { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+        .alert-error { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
         .alert .alert-icon { font-size: 18px; flex-shrink: 0; }
-        .alert .alert-close {
-            margin-left: auto;
-            background: none;
-            border: none;
-            font-size: 18px;
-            cursor: pointer;
-            color: inherit;
-            opacity: 0.7;
-        }
+        .alert .alert-close { margin-left: auto; background: none; border: none; font-size: 18px; cursor: pointer; color: inherit; opacity: 0.7; }
         .alert .alert-close:hover { opacity: 1; }
 
-        .table-responsive {
-            overflow-x: auto;
-        }
-
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 14px;
-        }
-
-        table thead th {
-            text-align: left;
-            padding: 10px 12px;
-            font-weight: 600;
-            color: #6c757d;
-            border-bottom: 2px solid #e8e8e8;
-            font-size: 12px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        table tbody td {
-            padding: 10px 12px;
-            border-bottom: 1px solid #f0f0f0;
-            vertical-align: middle;
-        }
-
+        .table-responsive { overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        table thead th { text-align: left; padding: 10px 12px; font-weight: 600; color: #6c757d; border-bottom: 2px solid #e8e8e8; font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px; }
+        table tbody td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
         table tbody tr:hover { background: #f8faf8; }
 
         .badge {
@@ -672,7 +621,6 @@ function getNotificationIcon($type) {
             align-items: center;
             gap: 4px;
         }
-
         .badge-draft { background: #f5f5f5; color: #6c757d; }
         .badge-scheduled { background: #e3f2fd; color: #1976d2; }
         .badge-sent { background: #e8f5e9; color: #2e7d32; }
@@ -683,12 +631,7 @@ function getNotificationIcon($type) {
         .badge-default { background: #e8e8e8; color: #6c757d; }
         .badge-rejected { background: #ffebee; color: #d32f2f; }
 
-        .action-buttons {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-        }
-
+        .action-buttons { display: flex; gap: 6px; flex-wrap: wrap; }
         .action-btn {
             padding: 4px 10px;
             border: none;
@@ -702,7 +645,6 @@ function getNotificationIcon($type) {
             align-items: center;
             gap: 4px;
         }
-
         .action-btn.edit { background: #e3f2fd; color: #1976d2; }
         .action-btn.edit:hover { background: #1976d2; color: white; }
         .action-btn.send { background: #e8f5e9; color: #2e7d32; }
@@ -710,41 +652,14 @@ function getNotificationIcon($type) {
         .action-btn.delete { background: #ffebee; color: #d32f2f; }
         .action-btn.delete:hover { background: #d32f2f; color: white; }
 
-        .pagination {
-            display: flex;
-            justify-content: center;
-            gap: 6px;
-            margin-top: 20px;
-            flex-wrap: wrap;
-        }
+        .pagination { display: flex; justify-content: center; gap: 6px; margin-top: 20px; flex-wrap: wrap; }
+        .pagination a, .pagination span { padding: 8px 16px; border-radius: 8px; border: 2px solid #e8e8e8; text-decoration: none; color: #1a1a1a; transition: all 0.3s ease; font-weight: 500; font-size: 14px; }
+        .pagination a:hover { border-color: #2e7d32; background: #e8f5e9; }
+        .pagination .active { background: #2e7d32; color: white; border-color: #2e7d32; }
+        .pagination .disabled { opacity: 0.4; cursor: not-allowed; }
 
-        .pagination a,
-        .pagination span {
-            padding: 8px 16px;
-            border-radius: 8px;
-            border: 2px solid #e8e8e8;
-            text-decoration: none;
-            color: #1a1a1a;
-            transition: all 0.3s ease;
-            font-weight: 500;
-            font-size: 14px;
-        }
-
-        .pagination a:hover {
-            border-color: #2e7d32;
-            background: #e8f5e9;
-        }
-
-        .pagination .active {
-            background: #2e7d32;
-            color: white;
-            border-color: #2e7d32;
-        }
-
-        .pagination .disabled {
-            opacity: 0.4;
-            cursor: not-allowed;
-        }
+        .empty-state { text-align: center; padding: 40px 20px; color: #6c757d; }
+        .empty-state i { font-size: 48px; color: #e0e0e0; margin-bottom: 12px; display: block; }
 
         .modal-overlay {
             display: none;
@@ -759,9 +674,7 @@ function getNotificationIcon($type) {
             justify-content: center;
             padding: 20px;
         }
-
         .modal-overlay.active { display: flex; }
-
         .modal {
             background: white;
             border-radius: 16px;
@@ -771,14 +684,14 @@ function getNotificationIcon($type) {
             overflow-y: auto;
             padding: 32px;
         }
-
         .modal-header {
             display: flex;
             justify-content: space-between;
             align-items: center;
             margin-bottom: 20px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #e8e8e8;
         }
-
         .modal-header h2 {
             font-size: 22px;
             font-weight: 700;
@@ -787,9 +700,7 @@ function getNotificationIcon($type) {
             align-items: center;
             gap: 10px;
         }
-
         .modal-header h2 i { color: #2e7d32; }
-
         .modal-close {
             background: none;
             border: none;
@@ -798,21 +709,7 @@ function getNotificationIcon($type) {
             color: #6c757d;
             transition: all 0.3s ease;
         }
-
         .modal-close:hover { color: #1a1a1a; }
-
-        .empty-state {
-            text-align: center;
-            padding: 40px 20px;
-            color: #6c757d;
-        }
-
-        .empty-state i {
-            font-size: 48px;
-            color: #e0e0e0;
-            margin-bottom: 12px;
-            display: block;
-        }
 
         @media (max-width: 1024px) {
             .form-row { grid-template-columns: 1fr; }
@@ -854,7 +751,6 @@ function getNotificationIcon($type) {
     </style>
 </head>
 <body>
-
     <nav class="navbar">
         <div class="navbar-container">
             <a href="index.php" class="navbar-brand">
@@ -878,7 +774,6 @@ function getNotificationIcon($type) {
                     <div class="dropdown-menu">
                         <a href="../public/profile.php"><i class="fas fa-user"></i> My Profile</a>
                         <a href="settings.php"><i class="fas fa-cog"></i> Admin Settings</a>
-                        <a href="../public/recycling-tips.php"><i class="fas fa-recycle"></i> Recycling Tips</a>
                         <hr>
                         <a href="../api/logout.php" class="logout-link" id="logoutBtn">
                             <i class="fas fa-sign-out-alt"></i> Logout
@@ -914,7 +809,7 @@ function getNotificationIcon($type) {
         <div class="card">
             <div class="card-header">
                 <h3><i class="fas fa-list"></i> All Notifications</h3>
-                <span style="font-size: 14px; color: #6c757d;">Total: <?php echo $totalCount['count']; ?></span>
+                <span style="font-size: 14px; color: #6c757d;">Total: <?php echo $totalCount; ?></span>
             </div>
 
             <?php if (empty($notifications)): ?>
@@ -930,7 +825,9 @@ function getNotificationIcon($type) {
                                 <th>Title</th>
                                 <th>Type</th>
                                 <th>Priority</th>
+                                <th>Target Area</th>
                                 <th>Status</th>
+                                <th>Deliveries</th>
                                 <th>Created</th>
                                 <th>Actions</th>
                             </tr>
@@ -949,9 +846,36 @@ function getNotificationIcon($type) {
                                         <?php echo getNotificationTypeLabel($notif['type']); ?>
                                     </td>
                                     <td><?php echo getPriorityBadge($notif['priority']); ?></td>
+                                    <td>
+                                        <?php if ($notif['target_area_id']): ?>
+                                            <span class="badge badge-default">
+                                                <i class="fas fa-map-marker-alt"></i>
+                                                <?php echo htmlspecialchars($notif['target_area_name'] ?? 'Unknown Area'); ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="badge badge-default">
+                                                <i class="fas fa-globe"></i> All Areas
+                                            </span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td><?php echo getStatusBadge($notif['status']); ?></td>
+                                    <td>
+                                        <?php if ($notif['stats']): ?>
+                                            <span style="font-size: 12px; color: #2e7d32;">
+                                                <i class="fas fa-check-circle"></i> <?php echo isset($notif['stats']['sent']) ? $notif['stats']['sent'] : 0; ?>
+                                            </span>
+                                            <span style="font-size: 12px; color: #1976d2;">
+                                                <i class="fas fa-eye"></i> <?php echo isset($notif['stats']['read_count']) ? $notif['stats']['read_count'] : 0; ?>
+                                            </span>
+                                            <span style="font-size: 12px; color: #6c757d;">
+                                                <i class="fas fa-users"></i> <?php echo isset($notif['stats']['total']) ? $notif['stats']['total'] : 0; ?>
+                                            </span>
+                                        <?php else: ?>
+                                            <span style="font-size: 12px; color: #6c757d;">No deliveries</span>
+                                        <?php endif; ?>
+                                    </td>
                                     <td style="font-size: 13px; color: #6c757d;">
-                                        <?php echo formatDate($notif['created_at'], 'M d, Y H:i'); ?>
+                                        <?php echo formatDate($notif['created_at']); ?>
                                     </td>
                                     <td>
                                         <div class="action-buttons">
@@ -1056,6 +980,14 @@ function getNotificationIcon($type) {
                                 </option>
                             <?php endforeach; ?>
                         </select>
+                        <div style="font-size: 12px; color: #6c757d; margin-top: 4px;">
+                            <i class="fas fa-info-circle"></i> 
+                            <?php if (empty($areas)): ?>
+                                No areas available. Please add areas first.
+                            <?php else: ?>
+                                Select a specific area or "All Areas" for all users.
+                            <?php endif; ?>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="scheduled_for">Schedule For</label>
@@ -1068,6 +1000,7 @@ function getNotificationIcon($type) {
                     <select id="status" name="status">
                         <option value="draft">Draft</option>
                         <option value="scheduled">Scheduled</option>
+                        <option value="sent">Send Immediately</option>
                     </select>
                 </div>
 
@@ -1098,8 +1031,7 @@ function getNotificationIcon($type) {
         }
 
         function editNotification(id) {
-            // Fetch notification data via AJAX
-            fetch(`/api/notifications.php?id=${id}`)
+            fetch('/api/notifications.php?id=' + id)
                 .then(response => response.json())
                 .then(data => {
                     if (data.status === 'success') {
@@ -1109,17 +1041,18 @@ function getNotificationIcon($type) {
                         document.getElementById('formAction').value = 'update';
                         document.getElementById('submitText').textContent = 'Update Notification';
                         document.getElementById('notificationId').value = id;
-                        document.getElementById('title').value = notif.title;
-                        document.getElementById('message').value = notif.message;
-                        document.getElementById('type').value = notif.type;
-                        document.getElementById('priority').value = notif.priority;
+                        document.getElementById('title').value = notif.title || '';
+                        document.getElementById('message').value = notif.message || '';
+                        document.getElementById('type').value = notif.type || 'general';
+                        document.getElementById('priority').value = notif.priority || 'medium';
                         document.getElementById('target_area').value = notif.target_area_id || '';
                         document.getElementById('scheduled_for').value = notif.scheduled_for ? notif.scheduled_for.slice(0, 16) : '';
-                        document.getElementById('status').value = notif.status;
+                        document.getElementById('status').value = notif.status === 'sent' ? 'draft' : (notif.status || 'draft');
                     }
                 })
                 .catch(error => {
                     alert('Error loading notification data');
+                    console.error(error);
                 });
         }
 
@@ -1163,11 +1096,12 @@ function getNotificationIcon($type) {
 
         document.addEventListener('click', function(e) {
             if (!e.target.closest('.dropdown')) {
-                document.querySelectorAll('.dropdown').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.dropdown').forEach(function(el) {
+                    el.classList.remove('active');
+                });
             }
         });
 
-        // Close modal on overlay click
         document.getElementById('notificationModal')?.addEventListener('click', function(e) {
             if (e.target === this) closeModal();
         });

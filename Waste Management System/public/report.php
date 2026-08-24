@@ -1,6 +1,6 @@
 <?php
 // =============================================
-// REPORT PAGE - Report Issues
+// USER REPORT PAGE - COMPLETE FIX
 // =============================================
 
 require_once __DIR__ . '/../includes/config.php';
@@ -158,16 +158,6 @@ function getReportTypeLabel($type) {
             background: rgba(46, 125, 50, 0.1);
         }
 
-        .navbar-menu a .badge {
-            background: #d32f2f;
-            color: white;
-            font-size: 11px;
-            padding: 2px 8px;
-            border-radius: 50px;
-            margin-left: 2px;
-            font-weight: 700;
-        }
-
         .dropdown {
             position: relative;
             cursor: pointer;
@@ -242,7 +232,10 @@ function getReportTypeLabel($type) {
 
         .dropdown-menu a i { width: 20px; text-align: center; }
         .dropdown-menu hr { border: none; border-top: 1px solid #e8e8e8; margin: 4px 0; }
-        .dropdown-menu .logout-link { color: #d32f2f; }
+        .dropdown-menu .logout-link {
+            color: #d32f2f;
+            cursor: pointer;
+        }
         .dropdown-menu .logout-link:hover { background: #ffebee; color: #d32f2f; }
 
         .page-container {
@@ -384,21 +377,51 @@ function getReportTypeLabel($type) {
             100% { transform: rotate(360deg); }
         }
 
+        .btn-location {
+            background: none;
+            border: none;
+            color: #2e7d32;
+            font-weight: 600;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-size: 13px;
+            padding: 4px 12px;
+            border-radius: 6px;
+            transition: all 0.3s ease;
+        }
+
+        .btn-location:hover {
+            background: rgba(46, 125, 50, 0.1);
+        }
+
         .alert {
             padding: 14px 18px;
             border-radius: 10px;
             margin-bottom: 16px;
-            display: none;
             font-size: 14px;
             display: flex;
             align-items: center;
             gap: 12px;
         }
 
-        .alert.show { display: flex; }
-        .alert-success { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
-        .alert-error { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
-        .alert-info { background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; }
+        .alert-success {
+            background: #e8f5e9;
+            color: #1b5e20;
+            border: 1px solid #a5d6a7;
+        }
+
+        .alert-error {
+            background: #ffebee;
+            color: #b71c1c;
+            border: 1px solid #ef9a9a;
+        }
+
+        .alert-info {
+            background: #e3f2fd;
+            color: #0d47a1;
+            border: 1px solid #90caf9;
+        }
+
         .alert .alert-icon { font-size: 18px; flex-shrink: 0; }
         .alert .alert-close {
             margin-left: auto;
@@ -410,6 +433,24 @@ function getReportTypeLabel($type) {
             opacity: 0.7;
         }
         .alert .alert-close:hover { opacity: 1; }
+
+        .debug-box {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 12px;
+            margin-top: 12px;
+            font-size: 12px;
+            font-family: monospace;
+            color: #495057;
+            max-height: 300px;
+            overflow: auto;
+            display: none;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .debug-box.show { display: block; }
 
         .report-item {
             padding: 14px 16px;
@@ -478,6 +519,21 @@ function getReportTypeLabel($type) {
             margin-bottom: 12px;
         }
 
+        .toggle-debug {
+            background: none;
+            border: none;
+            color: #6c757d;
+            font-size: 12px;
+            cursor: pointer;
+            padding: 4px 12px;
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+
+        .toggle-debug:hover {
+            background: #e8e8e8;
+        }
+
         @media (max-width: 1024px) {
             .report-grid { grid-template-columns: 1fr; }
         }
@@ -535,9 +591,11 @@ function getReportTypeLabel($type) {
                     <div class="dropdown-menu">
                         <a href="profile.php"><i class="fas fa-user"></i> My Profile</a>
                         <a href="settings.php"><i class="fas fa-cog"></i> Settings</a>
-                        <a href="#"><i class="fas fa-question-circle"></i> Help</a>
+                        <a href="recycling-tips.php"><i class="fas fa-recycle"></i> Recycling Tips</a>
                         <hr>
-                        <a href="/api/auth.php?action=logout" class="logout-link" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                        <a href="../api/logout.php" class="logout-link" id="logoutBtn">
+                            <i class="fas fa-sign-out-alt"></i> Logout
+                        </a>
                     </div>
                 </div>
             </div>
@@ -548,7 +606,7 @@ function getReportTypeLabel($type) {
         <div class="page-header">
             <div class="page-header-left">
                 <h1><i class="fas fa-flag"></i> Report an Issue</h1>
-                <div class="subtitle">Help us keep Lusaka clean by reporting waste management issues</div>
+                <div class="subtitle">Help us keep <?php echo htmlspecialchars($area['area_name'] ?? 'Lusaka'); ?> clean</div>
             </div>
         </div>
 
@@ -557,9 +615,12 @@ function getReportTypeLabel($type) {
                 <div class="card">
                     <div class="card-title">
                         <i class="fas fa-pen"></i> Submit a Report
+                        <button class="toggle-debug" onclick="toggleDebug()" style="margin-left: auto;">
+                            <i class="fas fa-bug"></i> Debug
+                        </button>
                     </div>
 
-                    <div id="alertMessage" class="alert"></div>
+                    <div id="alertMessage" class="alert" style="display:none;"></div>
 
                     <form id="reportForm">
                         <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
@@ -590,11 +651,14 @@ function getReportTypeLabel($type) {
 
                         <div class="form-group">
                             <label for="location">Location</label>
-                            <input type="text" id="location" name="location" placeholder="Specific location (e.g., street name, landmark)">
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <input type="text" id="location" name="location" placeholder="Specific location (e.g., street name, landmark)" style="flex: 1;">
+                                <button type="button" id="getLocationBtn" class="btn-location">
+                                    <i class="fas fa-map-pin"></i>
+                                </button>
+                            </div>
                             <div class="helper-text">
-                                <i class="fas fa-map-pin"></i> 
-                                <span id="locationStatus">Click to use your current location</span>
-                                <button type="button" id="getLocationBtn" class="btn-location">Get Location</button>
+                                <span id="locationStatus"><i class="fas fa-info-circle"></i> Click the pin icon to use your current location</span>
                             </div>
                         </div>
 
@@ -603,6 +667,12 @@ function getReportTypeLabel($type) {
                             <span class="btn-text"><i class="fas fa-paper-plane"></i> Submit Report</span>
                         </button>
                     </form>
+
+                    <!-- Debug Box -->
+                    <div class="debug-box" id="debugBox">
+                        <strong>Debug Information:</strong>
+                        <div id="debugContent">Waiting for request...</div>
+                    </div>
                 </div>
             </div>
 
@@ -652,117 +722,176 @@ function getReportTypeLabel($type) {
     </div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', function() {
-            const form = document.getElementById('reportForm');
-            const submitBtn = document.getElementById('submitBtn');
-            const alertMessage = document.getElementById('alertMessage');
+    function toggleDebug() {
+        const box = document.getElementById('debugBox');
+        box.classList.toggle('show');
+    }
 
-            function showAlert(message, type = 'info') {
-                alertMessage.className = `alert alert-${type} show`;
-                alertMessage.innerHTML = `
-                    <span class="alert-icon"><i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i></span>
-                    <span>${message}</span>
-                    <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
-                `;
-                if (type === 'success') {
-                    setTimeout(() => { alertMessage.classList.remove('show'); }, 5000);
-                }
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.getElementById('reportForm');
+        const submitBtn = document.getElementById('submitBtn');
+        const alertMessage = document.getElementById('alertMessage');
+        const debugContent = document.getElementById('debugContent');
+
+        function showAlert(message, type = 'info') {
+            alertMessage.style.display = 'flex';
+            alertMessage.className = `alert alert-${type}`;
+            alertMessage.innerHTML = `
+                <span class="alert-icon"><i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i></span>
+                <span>${message}</span>
+                <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
+            `;
+            if (type === 'success') {
+                setTimeout(() => { alertMessage.style.display = 'none'; }, 5000);
+            }
+        }
+
+        function updateDebug(data) {
+            debugContent.textContent = JSON.stringify(data, null, 2);
+            document.getElementById('debugBox').classList.add('show');
+        }
+
+        // Get location
+        document.getElementById('getLocationBtn')?.addEventListener('click', function() {
+            const statusEl = document.getElementById('locationStatus');
+            const locationInput = document.getElementById('location');
+            
+            if (!navigator.geolocation) {
+                statusEl.innerHTML = '<i class="fas fa-exclamation-circle"></i> Geolocation is not supported by your browser';
+                return;
             }
 
-            // Get location
-            document.getElementById('getLocationBtn')?.addEventListener('click', function() {
-                const statusEl = document.getElementById('locationStatus');
-                const locationInput = document.getElementById('location');
-                
-                if (!navigator.geolocation) {
-                    statusEl.textContent = 'Geolocation is not supported by your browser';
-                    return;
+            statusEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Getting location...';
+
+            navigator.geolocation.getCurrentPosition(
+                function(position) {
+                    const lat = position.coords.latitude;
+                    const lng = position.coords.longitude;
+                    locationInput.value = `Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`;
+                    statusEl.innerHTML = '<i class="fas fa-check-circle" style="color: #2e7d32;"></i> Location captured successfully!';
+                },
+                function(error) {
+                    statusEl.innerHTML = '<i class="fas fa-exclamation-circle" style="color: #d32f2f;"></i> Unable to get location: ' + error.message;
                 }
+            );
+        });
 
-                statusEl.textContent = 'Getting location...';
-                statusEl.style.color = '#f57c00';
+        // Form submission
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
 
-                navigator.geolocation.getCurrentPosition(
-                    function(position) {
-                        const lat = position.coords.latitude;
-                        const lng = position.coords.longitude;
-                        locationInput.value = `Lat: ${lat.toFixed(6)}, Lng: ${lng.toFixed(6)}`;
-                        statusEl.textContent = 'Location captured successfully!';
-                        statusEl.style.color = '#2e7d32';
-                    },
-                    function(error) {
-                        statusEl.textContent = 'Unable to get location: ' + error.message;
-                        statusEl.style.color = '#d32f2f';
-                    }
-                );
+            // Get form data
+            const formData = new FormData(form);
+            const data = {};
+            formData.forEach((value, key) => {
+                data[key] = value;
             });
 
-            // Form submission
-            form.addEventListener('submit', async function(e) {
-                e.preventDefault();
+            // Remove csrf_token from data
+            delete data.csrf_token;
 
-                const formData = new FormData(form);
-                const data = {};
-                formData.forEach((value, key) => {
-                    data[key] = value;
+            // Validate
+            if (!data.report_type || !data.title || !data.description) {
+                showAlert('Please fill in all required fields.', 'error');
+                return;
+            }
+
+            // Show loading state
+            submitBtn.classList.add('loading');
+            submitBtn.disabled = true;
+            alertMessage.style.display = 'none';
+
+            // Get the correct API URL
+            const apiUrl = window.location.pathname.includes('/public/') 
+                ? '../api/reports.php' 
+                : '/api/reports.php';
+
+            updateDebug({ 
+                status: 'Sending request...',
+                url: apiUrl,
+                data: data
+            });
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(data)
                 });
 
-                // Validate
-                if (!data.report_type || !data.title || !data.description) {
-                    showAlert('Please fill in all required fields.', 'error');
+                // Get response text
+                const responseText = await response.text();
+                
+                updateDebug({
+                    status: 'Response received',
+                    url: apiUrl,
+                    statusCode: response.status,
+                    statusText: response.statusText,
+                    responseText: responseText.substring(0, 2000)
+                });
+
+                // Try to parse JSON
+                let result;
+                try {
+                    result = JSON.parse(responseText);
+                } catch (parseError) {
+                    console.error('JSON Parse Error:', parseError);
+                    showAlert('Server returned invalid response. Please check debug info.', 'error');
+                    submitBtn.classList.remove('loading');
+                    submitBtn.disabled = false;
                     return;
                 }
 
-                submitBtn.classList.add('loading');
-                submitBtn.disabled = true;
-                alertMessage.classList.remove('show');
-
-                try {
-                    const response = await fetch('/api/reports.php', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json'
-                        },
-                        body: JSON.stringify(data)
-                    });
-
-                    const result = await response.json();
-
-                    if (result.status === 'success') {
-                        showAlert('Report submitted successfully! We will review it shortly.', 'success');
-                        form.reset();
-                        setTimeout(() => location.reload(), 2000);
-                    } else {
-                        showAlert(result.message || 'Failed to submit report. Please try again.', 'error');
-                    }
-                } catch (error) {
-                    showAlert('An error occurred. Please try again.', 'error');
-                } finally {
-                    submitBtn.classList.remove('loading');
-                    submitBtn.disabled = false;
+                if (result.status === 'success') {
+                    showAlert(result.message || 'Report submitted successfully! We will review it shortly.', 'success');
+                    form.reset();
+                    // Reload after 2 seconds to show the new report
+                    setTimeout(() => location.reload(), 2000);
+                } else {
+                    showAlert(result.message || 'Failed to submit report. Please try again.', 'error');
                 }
-            });
-        });
-
-        document.getElementById('logoutBtn')?.addEventListener('click', function(e) {
-            e.preventDefault();
-            if (confirm('Are you sure you want to logout?')) {
-                window.location.href = '/api/auth.php?action=logout';
+            } catch (error) {
+                console.error('Network Error:', error);
+                updateDebug({
+                    status: 'Network Error',
+                    error: error.message,
+                    stack: error.stack
+                });
+                showAlert('Network error: ' + error.message, 'error');
+            } finally {
+                submitBtn.classList.remove('loading');
+                submitBtn.disabled = false;
             }
         });
+    });
 
-        document.querySelector('.dropdown-toggle')?.addEventListener('click', function(e) {
-            e.stopPropagation();
-            this.closest('.dropdown').classList.toggle('active');
-        });
+    // =============================================
+    // LOGOUT HANDLER
+    // =============================================
+    document.getElementById('logoutBtn')?.addEventListener('click', function(e) {
+        e.preventDefault();
+        if (confirm('Are you sure you want to logout?')) {
+            window.location.href = '../api/logout.php';
+        }
+    });
 
-        document.addEventListener('click', function(e) {
-            if (!e.target.closest('.dropdown')) {
-                document.querySelectorAll('.dropdown').forEach(el => el.classList.remove('active'));
-            }
-        });
+    // Dropdown toggle
+    document.querySelector('.dropdown-toggle')?.addEventListener('click', function(e) {
+        e.stopPropagation();
+        this.closest('.dropdown').classList.toggle('active');
+    });
 
-        console.log('📝 Report page loaded');
+    document.addEventListener('click', function(e) {
+        if (!e.target.closest('.dropdown')) {
+            document.querySelectorAll('.dropdown').forEach(el => el.classList.remove('active'));
+        }
+    });
+
+    console.log('📝 Report page loaded');
+    console.log('👤 User ID:', <?php echo $user['user_id']; ?>);
+    console.log('📍 Area:', '<?php echo htmlspecialchars($area['area_name'] ?? 'Not set'); ?>');
     </script>
 </body>
 </html>

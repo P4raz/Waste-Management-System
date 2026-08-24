@@ -1,14 +1,29 @@
 <?php
 // =============================================
-// LOGIN PAGE - FIXED API PATH
+// LOGIN PAGE - COMPLETE REWRITE
 // =============================================
+
+error_reporting(E_ALL);
+ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
 
-// If already logged in, redirect to dashboard
-if (auth()->isAuthenticated()) {
-    header('Location: dashboard.php');
-    exit;
+// If already logged in and user exists, redirect to dashboard
+if (isset($_SESSION['user_id']) && $_SESSION['user_id'] > 0) {
+    $db = db();
+    $userCheck = $db->fetch(
+        "SELECT user_id FROM users WHERE user_id = ? AND is_active = 1",
+        [$_SESSION['user_id']]
+    );
+    if ($userCheck) {
+        header('Location: dashboard.php');
+        exit;
+    } else {
+        // Invalid session - clear it
+        $_SESSION = array();
+        session_destroy();
+        session_start();
+    }
 }
 
 // Check if just registered
@@ -29,6 +44,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
+
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             min-height: 100vh;
@@ -38,6 +54,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             padding: 40px 20px;
             background: linear-gradient(135deg, #f8faf8 0%, #e8f5e9 100%);
         }
+
         .auth-container { width: 100%; max-width: 440px; }
         .auth-box {
             background: white;
@@ -45,6 +62,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             padding: 48px 40px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
         }
+
         .auth-header { text-align: center; margin-bottom: 36px; }
         .auth-header .brand-icon {
             font-size: 48px;
@@ -59,7 +77,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         .auth-header p { color: #6c757d; font-size: 15px; }
         .auth-header p a { color: #2e7d32; text-decoration: none; font-weight: 600; }
         .auth-header p a:hover { text-decoration: underline; }
-        
+
         .form-group { margin-bottom: 20px; }
         .form-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; color: #1a1a1a; }
         .form-group .input-wrapper { position: relative; }
@@ -91,7 +109,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             border-color: #d32f2f;
             background: #fff5f5;
         }
-        
+
         .form-options {
             display: flex;
             justify-content: space-between;
@@ -124,7 +142,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             font-weight: 500;
         }
         .forgot-link:hover { text-decoration: underline; }
-        
+
         .btn-login {
             width: 100%;
             padding: 14px;
@@ -151,8 +169,12 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         .btn-login .spinner { display: none; animation: spin 1s linear infinite; }
         .btn-login.loading .spinner { display: inline-block; }
         .btn-login.loading .btn-text { display: none; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
         .auth-footer {
             text-align: center;
             margin-top: 24px;
@@ -163,7 +185,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         }
         .auth-footer a { color: #2e7d32; text-decoration: none; font-weight: 600; }
         .auth-footer a:hover { text-decoration: underline; }
-        
+
         .alert {
             padding: 14px 18px;
             border-radius: 12px;
@@ -187,7 +209,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             opacity: 0.7;
         }
         .alert .alert-close:hover { opacity: 1; }
-        
+
         .divider {
             display: flex;
             align-items: center;
@@ -202,7 +224,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         }
         .divider::before { margin-right: 16px; }
         .divider::after { margin-left: 16px; }
-        
+
         .social-login {
             display: flex;
             gap: 12px;
@@ -232,23 +254,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         .social-btn i { font-size: 18px; }
         .social-btn.google i { color: #ea4335; }
         .social-btn.facebook i { color: #1877f2; }
-        
-        #debugInfo {
-            margin-top: 20px;
-            padding: 16px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            font-size: 12px;
-            font-family: monospace;
-            color: #495057;
-            display: none;
-            border: 1px solid #dee2e6;
-            max-height: 200px;
-            overflow: auto;
-            white-space: pre-wrap;
-            word-wrap: break-word;
-        }
-        
+
         @media (max-width: 480px) {
             .auth-box { padding: 32px 20px; }
             .auth-header h1 { font-size: 24px; }
@@ -341,9 +347,6 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             <div class="auth-footer">
                 Don't have an account? <a href="register.php">Create one</a>
             </div>
-
-            <!-- Debug Info -->
-            <div id="debugInfo"></div>
         </div>
     </div>
 
@@ -352,10 +355,9 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         const form = document.getElementById('loginForm');
         const loginBtn = document.getElementById('loginBtn');
         const alertContainer = document.getElementById('alertContainer');
-        const debugInfo = document.getElementById('debugInfo');
 
-        // Show alert function
-        function showAlert(message, type = 'info') {
+        function showAlert(message, type) {
+            type = type || 'info';
             const alertDiv = document.createElement('div');
             alertDiv.className = `alert alert-${type}`;
             alertDiv.innerHTML = `
@@ -367,35 +369,22 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             `;
             alertContainer.innerHTML = '';
             alertContainer.appendChild(alertDiv);
+            
             if (type === 'success') {
-                setTimeout(() => { if (alertDiv.parentElement) alertDiv.remove(); }, 5000);
-            }
-        }
-
-        function showDebug(data) {
-            debugInfo.style.display = 'block';
-            debugInfo.textContent = 'Debug Info:\n' + JSON.stringify(data, null, 2);
-        }
-
-        // Get the correct API URL
-        function getApiUrl() {
-            const currentPath = window.location.pathname;
-            // If we're in the public folder, go up one level
-            if (currentPath.includes('/public/')) {
-                return '../api/auth.php?action=login';
-            } else if (currentPath.includes('/Waste Management System/')) {
-                return '/Waste Management System/api/auth.php?action=login';
-            } else {
-                return '/api/auth.php?action=login';
+                setTimeout(function() {
+                    if (alertDiv.parentElement) alertDiv.remove();
+                }, 5000);
             }
         }
 
         // Auto-hide success alerts from URL after 5 seconds
-        document.querySelectorAll('.alert-success').forEach(alert => {
-            setTimeout(() => { alert.style.display = 'none'; }, 5000);
+        document.querySelectorAll('.alert-success').forEach(function(alert) {
+            setTimeout(function() {
+                alert.style.display = 'none';
+            }, 5000);
         });
 
-        // Form submission - FIXED
+        // Form submission
         form.addEventListener('submit', async function(e) {
             e.preventDefault();
 
@@ -411,20 +400,14 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             loginBtn.classList.add('loading');
             loginBtn.disabled = true;
             alertContainer.innerHTML = '';
-            debugInfo.style.display = 'none';
 
             const loginData = {
                 email: email,
                 password: password
             };
 
-            console.log('Sending login data:', loginData);
-
-            const apiUrl = getApiUrl();
-            console.log('API URL:', apiUrl);
-
             try {
-                const response = await fetch(apiUrl, {
+                const response = await fetch('/api/auth.php?action=login', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -434,55 +417,30 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
                 });
 
                 const responseText = await response.text();
-                console.log('Raw response:', responseText);
-
-                showDebug({ 
-                    url: apiUrl,
-                    status: response.status, 
-                    statusText: response.statusText,
-                    response: responseText.substring(0, 500)
-                });
-
-                // Check if response is HTML (404 error page)
-                if (responseText.trim().startsWith('<!DOCTYPE') || responseText.trim().startsWith('<html')) {
-                    showAlert('API endpoint not found. Please check the URL: ' + apiUrl, 'error');
-                    loginBtn.classList.remove('loading');
-                    loginBtn.disabled = false;
-                    return;
-                }
-
                 let result;
                 try {
                     result = JSON.parse(responseText);
                 } catch (parseError) {
-                    console.error('JSON Parse Error:', parseError);
-                    showAlert('Server returned invalid response. Please check the debug info.', 'error');
+                    showAlert('Server returned invalid response. Please try again.', 'error');
                     loginBtn.classList.remove('loading');
                     loginBtn.disabled = false;
                     return;
                 }
 
-                console.log('Parsed response:', result);
-
                 if (result.status === 'success') {
                     showAlert('Login successful! Redirecting...', 'success');
-                    setTimeout(() => {
+                    setTimeout(function() {
                         window.location.href = 'dashboard.php';
                     }, 1000);
                 } else {
                     showAlert(result.message || 'Invalid credentials. Please try again.', 'error');
                     document.getElementById('password').value = '';
                     document.getElementById('password').focus();
+                    loginBtn.classList.remove('loading');
+                    loginBtn.disabled = false;
                 }
             } catch (error) {
-                console.error('Network Error:', error);
-                showDebug({ 
-                    error: error.message,
-                    apiUrl: apiUrl,
-                    type: 'Network Error'
-                });
                 showAlert('Network error. Please check your connection and try again.', 'error');
-            } finally {
                 loginBtn.classList.remove('loading');
                 loginBtn.disabled = false;
             }

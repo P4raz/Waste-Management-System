@@ -1,6 +1,6 @@
 <?php
 // =============================================
-// ADMIN SCHEDULE MANAGEMENT
+// ADMIN SCHEDULE MANAGEMENT - FIXED VERSION
 // =============================================
 
 require_once __DIR__ . '/../includes/config.php';
@@ -28,6 +28,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $wasteType = $_POST['waste_type'];
             $routeNotes = trim($_POST['route_notes'] ?? '');
             
+            // Validate
+            if ($areaId <= 0 || $dayOfWeek < 0 || $dayOfWeek > 6 || empty($collectionTime)) {
+                $message = 'Please fill in all required fields.';
+                $messageType = 'error';
+                break;
+            }
+            
+            // Check for duplicate schedule
+            $existing = $db->fetch(
+                "SELECT schedule_id FROM collection_schedule 
+                 WHERE area_id = ? AND day_of_week = ? AND waste_type = ? AND is_active = 1",
+                [$areaId, $dayOfWeek, $wasteType]
+            );
+            
+            if ($existing) {
+                $message = 'A schedule already exists for this day and waste type.';
+                $messageType = 'error';
+                break;
+            }
+            
             $data = [
                 'area_id' => $areaId,
                 'day_of_week' => $dayOfWeek,
@@ -42,6 +62,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($result) {
                 $message = 'Schedule added successfully!';
                 $messageType = 'success';
+                // Clear the form after successful submission
+                header('Location: schedule.php?success=1');
+                exit;
             } else {
                 $message = 'Failed to add schedule.';
                 $messageType = 'error';
@@ -55,6 +78,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $wasteType = $_POST['waste_type'];
             $routeNotes = trim($_POST['route_notes'] ?? '');
             $isActive = isset($_POST['is_active']) ? 1 : 0;
+            
+            if ($areaId <= 0 || $dayOfWeek < 0 || $dayOfWeek > 6 || empty($collectionTime)) {
+                $message = 'Please fill in all required fields.';
+                $messageType = 'error';
+                break;
+            }
             
             $data = [
                 'area_id' => $areaId,
@@ -74,6 +103,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($result) {
                 $message = 'Schedule updated successfully!';
                 $messageType = 'success';
+                header('Location: schedule.php?success=1');
+                exit;
             } else {
                 $message = 'Failed to update schedule.';
                 $messageType = 'error';
@@ -156,7 +187,7 @@ function getWasteTypeIcon($type) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
-        /* Same base styles as other admin pages */
+        /* Same styles as before */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Inter', sans-serif;
@@ -309,7 +340,6 @@ function getWasteTypeIcon($type) {
                     <div class="dropdown-menu">
                         <a href="../public/profile.php"><i class="fas fa-user"></i> My Profile</a>
                         <a href="settings.php"><i class="fas fa-cog"></i> Admin Settings</a>
-                        <a href="../public/recycling-tips.php"><i class="fas fa-recycle"></i> Recycling Tips</a>
                         <hr>
                         <a href="../api/logout.php" class="logout-link" id="logoutBtn">
                             <i class="fas fa-sign-out-alt"></i> Logout

@@ -1,19 +1,50 @@
 <?php
 // =============================================
-// PUBLIC INDEX - Landing Page
-// Enhanced with professional styling and Font Awesome icons
+// LANDING PAGE - COMPLETE REWRITE
 // =============================================
+
+error_reporting(E_ALL);
+ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
 
-// If user is logged in, redirect to dashboard
-if (auth()->isAuthenticated()) {
-    header('Location: dashboard.php');
-    exit;
+// =============================================
+// AUTHENTICATION CHECK - Fix for redirect
+// =============================================
+// Check if user is logged in
+$isLoggedIn = false;
+$userData = null;
+
+if (isset($_SESSION['user_id']) && $_SESSION['user_id'] > 0) {
+    $db = db();
+    $userData = $db->fetch(
+        "SELECT user_id, full_name, email, role, is_active, is_verified FROM users WHERE user_id = ?",
+        [$_SESSION['user_id']]
+    );
+    
+    // If user exists and is active, redirect to dashboard
+    if ($userData && isset($userData['is_active']) && $userData['is_active'] == 1) {
+        $isLoggedIn = true;
+        header('Location: dashboard.php');
+        exit;
+    } else {
+        // User doesn't exist or is inactive - clear session
+        $_SESSION = array();
+        if (isset($_COOKIE[session_name()])) {
+            setcookie(session_name(), '', time() - 86400, '/');
+        }
+        session_destroy();
+        // Start fresh session
+        session_start();
+    }
 }
 
 // Get all areas for display
-$areas = getAllAreas();
+$db = db();
+$areas = $db->fetchAll("SELECT area_id, area_name FROM areas WHERE is_active = 1 ORDER BY area_name");
+if (!is_array($areas)) {
+    $areas = array();
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -30,8 +61,6 @@ $areas = getAllAreas();
     
     <!-- AOS Animation Library -->
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    
-    <link rel="stylesheet" href="/assets/css/main.css">
     
     <style>
         /* =============================================
@@ -577,20 +606,6 @@ $areas = getAllAreas();
             color: white;
         }
         
-        .area-tag .area-count {
-            background: rgba(46, 125, 50, 0.1);
-            padding: 2px 10px;
-            border-radius: 50px;
-            font-size: 12px;
-            color: #2e7d32;
-            font-weight: 600;
-        }
-        
-        .area-tag:hover .area-count {
-            background: rgba(255, 255, 255, 0.2);
-            color: white;
-        }
-        
         /* =============================================
            CTA SECTION
            ============================================= */
@@ -1104,7 +1119,7 @@ AREAS SECTION
             <?php foreach ($areas as $area): ?>
                 <div class="area-tag" data-aos="fade-up" data-aos-delay="<?php echo rand(50, 300); ?>">
                     <i class="fas fa-location-dot"></i>
-                    <?php echo htmlspecialchars($area['area_name']); ?>
+                    <?php echo htmlspecialchars(isset($area['area_name']) ? $area['area_name'] : ''); ?>
                 </div>
             <?php endforeach; ?>
         </div>
@@ -1226,7 +1241,7 @@ SCRIPTS
     });
     
     // Close mobile menu on link click
-    document.querySelectorAll('#navbarMenu a').forEach(link => {
+    document.querySelectorAll('#navbarMenu a').forEach(function(link) {
         link.addEventListener('click', function() {
             document.getElementById('navbarMenu').classList.remove('open');
             document.querySelector('.mobile-toggle i').className = 'fas fa-bars';
@@ -1234,9 +1249,9 @@ SCRIPTS
     });
     
     // Smooth scroll for anchor links
-    document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    document.querySelectorAll('a[href^="#"]').forEach(function(anchor) {
         anchor.addEventListener('click', function(e) {
-            const target = document.querySelector(this.getAttribute('href'));
+            var target = document.querySelector(this.getAttribute('href'));
             if (target) {
                 e.preventDefault();
                 target.scrollIntoView({

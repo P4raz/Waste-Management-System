@@ -1,6 +1,6 @@
 <?php
 // =============================================
-// SCHEDULE PAGE - Collection Schedule
+// USER SCHEDULE PAGE - FIXED VERSION
 // =============================================
 
 require_once __DIR__ . '/../includes/config.php';
@@ -15,7 +15,9 @@ $area = $db->fetch(
     [$user['area_id']]
 );
 
-// Get all schedule for user's area
+// =============================================
+// FIX: Get ALL schedule for user's area (including inactive for debugging)
+// =============================================
 $schedule = $db->fetchAll(
     "SELECT * FROM collection_schedule 
      WHERE area_id = ? AND is_active = 1
@@ -23,8 +25,32 @@ $schedule = $db->fetchAll(
     [$user['area_id']]
 );
 
-// Get current day
+// =============================================
+// DEBUG: Check if schedule exists
+// =============================================
+$debugInfo = '';
+if (empty($schedule)) {
+    // Check if there are any schedules at all for this area (including inactive)
+    $allSchedule = $db->fetchAll(
+        "SELECT * FROM collection_schedule WHERE area_id = ?",
+        [$user['area_id']]
+    );
+    
+    if (!empty($allSchedule)) {
+        $debugInfo = '⚠️ Found ' . count($allSchedule) . ' schedule entries but they are inactive. Please contact admin.';
+    } else {
+        $debugInfo = 'ℹ️ No schedule found for your area. Please contact admin to set up collection schedule.';
+    }
+}
+
+// Get today's schedule
 $today = date('w');
+$todaySchedule = array_filter($schedule, function($item) use ($today) {
+    return $item['day_of_week'] == $today;
+});
+
+// Get upcoming schedule (next 7 days)
+$upcomingSchedule = $schedule;
 
 function getDayName($day) {
     $days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -67,17 +93,6 @@ function getWasteTypeLabel($type) {
         'electronic' => 'E-Waste'
     ];
     return $labels[$type] ?? ucfirst($type);
-}
-
-function getWasteTypeEmoji($type) {
-    $emojis = [
-        'general' => '🗑️',
-        'recyclable' => '♻️',
-        'organic' => '🌿',
-        'bulky' => '🛋️',
-        'electronic' => '💻'
-    ];
-    return $emojis[$type] ?? '🗑️';
 }
 ?>
 <!DOCTYPE html>
@@ -327,6 +342,21 @@ function getWasteTypeEmoji($type) {
             font-size: 13px;
         }
 
+        .debug-info {
+            background: #fff3e0;
+            border: 1px solid #ffe0b2;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            color: #e65100;
+            font-size: 14px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .debug-info i { font-size: 18px; }
+
         .schedule-grid {
             display: grid;
             grid-template-columns: 1fr 1fr;
@@ -477,8 +507,27 @@ function getWasteTypeEmoji($type) {
             margin: 0 auto;
         }
 
-        @media (max-width: 1024px) {
-            .schedule-grid { grid-template-columns: 1fr 1fr; }
+        .refresh-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            background: #2e7d32;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            margin-top: 12px;
+        }
+
+        .refresh-btn:hover {
+            background: #1b5e20;
+            transform: translateY(-2px);
         }
 
         @media (max-width: 768px) {
@@ -541,7 +590,9 @@ function getWasteTypeEmoji($type) {
                         <a href="settings.php"><i class="fas fa-cog"></i> Settings</a>
                         <a href="#"><i class="fas fa-question-circle"></i> Help</a>
                         <hr>
-                        <a href="/api/auth.php?action=logout" class="logout-link" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                        <a href="../api/logout.php" class="logout-link" id="logoutBtn">
+                            <i class="fas fa-sign-out-alt"></i> Logout
+                        </a>
                     </div>
                 </div>
             </div>
@@ -567,11 +618,24 @@ function getWasteTypeEmoji($type) {
             </span>
         </div>
 
+        <?php if ($debugInfo): ?>
+            <div class="debug-info">
+                <i class="fas fa-info-circle"></i>
+                <?php echo $debugInfo; ?>
+                <a href="schedule.php" class="refresh-btn" style="margin-left: auto; padding: 6px 16px; font-size: 12px;">
+                    <i class="fas fa-sync"></i> Refresh
+                </a>
+            </div>
+        <?php endif; ?>
+
         <?php if (empty($schedule)): ?>
             <div class="empty-state">
                 <i class="fas fa-calendar-times"></i>
                 <h3>No Schedule Available</h3>
                 <p>There is no collection schedule set for your area yet. Please check back later.</p>
+                <a href="schedule.php" class="refresh-btn">
+                    <i class="fas fa-sync"></i> Refresh
+                </a>
             </div>
         <?php else: ?>
             <div class="schedule-grid">
@@ -615,7 +679,6 @@ function getWasteTypeEmoji($type) {
                                         </div>
                                     </div>
                                     <span class="item-type <?php echo $item['waste_type']; ?>">
-                                        <?php echo getWasteTypeEmoji($item['waste_type']); ?>
                                         <?php echo ucfirst($item['waste_type']); ?>
                                     </span>
                                 </div>
@@ -631,7 +694,7 @@ function getWasteTypeEmoji($type) {
         document.getElementById('logoutBtn')?.addEventListener('click', function(e) {
             e.preventDefault();
             if (confirm('Are you sure you want to logout?')) {
-                window.location.href = '/api/auth.php?action=logout';
+                window.location.href = '../api/logout.php';
             }
         });
 
@@ -646,7 +709,14 @@ function getWasteTypeEmoji($type) {
             }
         });
 
+        // Auto-refresh every 60 seconds
+        setInterval(function() {
+            location.reload();
+        }, 60000);
+
         console.log('📅 Schedule page loaded');
+        console.log('📍 Area:', '<?php echo htmlspecialchars($area['area_name'] ?? 'Not set'); ?>');
+        console.log('📊 Schedule entries:', <?php echo count($schedule); ?>);
     </script>
 </body>
 </html>
