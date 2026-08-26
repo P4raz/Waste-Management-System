@@ -1,15 +1,12 @@
 <?php
 // =============================================
-// ADMIN LOGIN PAGE - WITH HARDCODED CREDENTIALS
+// ADMIN LOGIN PAGE - RESTYLED TO MATCH APPLICATION
 // =============================================
+
+error_reporting(E_ALL);
+ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
-
-// =============================================
-// HARDCODED ADMIN CREDENTIALS
-// =============================================
-define('ADMIN_EMAIL', 'perazimmutampuka1@gmail.com');
-define('ADMIN_PASSWORD', 'Perazim1234$');
 
 // If already logged in as admin, redirect to admin dashboard
 if (auth()->isAuthenticated()) {
@@ -20,93 +17,9 @@ if (auth()->isAuthenticated()) {
     }
 }
 
-// Handle login form submission
-$error = '';
-$success = '';
-
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-    $password = $_POST['password'] ?? '';
-    $remember = isset($_POST['remember']) ? true : false;
-    
-    // Check against hardcoded credentials
-    if ($email === ADMIN_EMAIL && $password === ADMIN_PASSWORD) {
-        // Check if user exists in database
-        $db = db();
-        $user = $db->fetch(
-            "SELECT * FROM users WHERE email = ?",
-            [$email]
-        );
-        
-        if (!$user) {
-            // User doesn't exist - create them
-            $passwordHash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
-            
-            $userData = [
-                'full_name' => 'Perazim Mutampuka',
-                'email' => $email,
-                'phone_number' => '+260970000123',
-                'password_hash' => $passwordHash,
-                'area_id' => 1,
-                'notification_preferences' => json_encode([
-                    'sms' => true,
-                    'email' => true,
-                    'in_app' => true
-                ]),
-                'role' => 'super_admin',
-                'is_verified' => 1,
-                'is_active' => 1,
-                'created_at' => date('Y-m-d H:i:s')
-            ];
-            
-            $userId = $db->insert('users', $userData);
-            
-            if ($userId) {
-                // Get the newly created user
-                $user = $db->fetch(
-                    "SELECT * FROM users WHERE user_id = ?",
-                    [$userId]
-                );
-            } else {
-                $error = 'Failed to create user account. Please try again.';
-            }
-        }
-        
-        if ($user) {
-            // Create session
-            $_SESSION['user_id'] = $user['user_id'];
-            $_SESSION['user_email'] = $user['email'];
-            $_SESSION['user_role'] = $user['role'];
-            $_SESSION['user_name'] = $user['full_name'];
-            $_SESSION['login_time'] = time();
-            
-            // Update last login
-            $db->update(
-                'users',
-                ['last_login' => date('Y-m-d H:i:s')],
-                'user_id = :user_id',
-                ['user_id' => $user['user_id']]
-            );
-            
-            // Redirect to admin dashboard
-            header('Location: index.php');
-            exit;
-        }
-    } else {
-        $error = 'Invalid email or password. Please try again.';
-    }
-}
-
-// Check for error/success messages from URL
-$urlError = isset($_GET['error']) ? urldecode($_GET['error']) : '';
-$urlSuccess = isset($_GET['success']) ? urldecode($_GET['success']) : '';
-
-if ($urlError) {
-    $error = $urlError;
-}
-if ($urlSuccess) {
-    $success = $urlSuccess;
-}
+// Check for success/error messages
+$success = isset($_GET['success']) ? urldecode($_GET['success']) : '';
+$error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -114,9 +27,17 @@ if ($urlSuccess) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login - WasteAlert Lusaka</title>
+    
+    <!-- Font Awesome 6 -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
     <style>
+        /* =============================================
+           RESET & BASE
+           ============================================= */
         * {
             margin: 0;
             padding: 0;
@@ -130,7 +51,7 @@ if ($urlSuccess) {
             align-items: center;
             justify-content: center;
             padding: 40px 20px;
-            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 40%, #0f3460 100%);
             position: relative;
             overflow: hidden;
         }
@@ -144,10 +65,10 @@ if ($urlSuccess) {
             width: 200%;
             height: 200%;
             background: 
-                radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,0.1), transparent),
-                radial-gradient(2px 2px at 40% 70%, rgba(255,255,255,0.1), transparent),
-                radial-gradient(2px 2px at 60% 20%, rgba(255,255,255,0.1), transparent),
-                radial-gradient(2px 2px at 80% 80%, rgba(255,255,255,0.1), transparent);
+                radial-gradient(2px 2px at 20% 30%, rgba(255,255,255,0.08), transparent),
+                radial-gradient(2px 2px at 40% 70%, rgba(255,255,255,0.08), transparent),
+                radial-gradient(2px 2px at 60% 20%, rgba(255,255,255,0.08), transparent),
+                radial-gradient(2px 2px at 80% 80%, rgba(255,255,255,0.08), transparent);
             background-size: 200px 200px;
             animation: particles 20s linear infinite;
             pointer-events: none;
@@ -156,6 +77,23 @@ if ($urlSuccess) {
         @keyframes particles {
             0% { transform: translate(0, 0); }
             100% { transform: translate(-100px, -100px); }
+        }
+
+        /* Decorative floating elements */
+        .float-element {
+            position: absolute;
+            font-size: 24px;
+            opacity: 0.08;
+            animation: float 8s ease-in-out infinite;
+            pointer-events: none;
+        }
+        .float-element-1 { top: 10%; left: 5%; animation-delay: 0s; }
+        .float-element-2 { bottom: 15%; right: 8%; animation-delay: 2.5s; }
+        .float-element-3 { top: 25%; right: 20%; animation-delay: 5s; font-size: 36px; }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0px) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(5deg); }
         }
 
         .auth-container {
@@ -407,34 +345,6 @@ if ($urlSuccess) {
             100% { transform: rotate(360deg); }
         }
 
-        /* Auto-login hint */
-        .login-hint {
-            background: rgba(46, 125, 50, 0.1);
-            border: 1px solid rgba(46, 125, 50, 0.2);
-            border-radius: 10px;
-            padding: 12px 16px;
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            color: rgba(255, 255, 255, 0.7);
-            font-size: 13px;
-        }
-
-        .login-hint i {
-            color: #4caf50;
-            font-size: 16px;
-        }
-
-        .login-hint .hint-credentials {
-            font-family: monospace;
-            background: rgba(0, 0, 0, 0.2);
-            padding: 2px 8px;
-            border-radius: 4px;
-            font-size: 12px;
-            color: #ffffff;
-        }
-
         .auth-footer {
             text-align: center;
             margin-top: 24px;
@@ -453,6 +363,35 @@ if ($urlSuccess) {
 
         .auth-footer a:hover {
             color: #66bb6a;
+        }
+
+        .back-to-site {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: rgba(255, 255, 255, 0.4);
+            text-decoration: none;
+            font-size: 13px;
+            margin-top: 16px;
+            transition: all 0.3s ease;
+        }
+
+        .back-to-site:hover {
+            color: rgba(255, 255, 255, 0.7);
+        }
+
+        .security-badge {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 20px;
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.3);
+        }
+
+        .security-badge i {
+            font-size: 14px;
         }
 
         .alert {
@@ -516,35 +455,6 @@ if ($urlSuccess) {
             opacity: 1;
         }
 
-        .back-to-site {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            color: rgba(255, 255, 255, 0.4);
-            text-decoration: none;
-            font-size: 13px;
-            margin-top: 16px;
-            transition: all 0.3s ease;
-        }
-
-        .back-to-site:hover {
-            color: rgba(255, 255, 255, 0.7);
-        }
-
-        .security-badge {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            margin-top: 20px;
-            font-size: 12px;
-            color: rgba(255, 255, 255, 0.3);
-        }
-
-        .security-badge i {
-            font-size: 14px;
-        }
-
         /* Quick fill button */
         .quick-fill {
             background: none;
@@ -561,6 +471,34 @@ if ($urlSuccess) {
         .quick-fill:hover {
             background: rgba(255, 255, 255, 0.05);
             color: rgba(255, 255, 255, 0.7);
+        }
+
+        /* Login Hint */
+        .login-hint {
+            background: rgba(46, 125, 50, 0.1);
+            border: 1px solid rgba(46, 125, 50, 0.2);
+            border-radius: 10px;
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 13px;
+        }
+
+        .login-hint i {
+            color: #4caf50;
+            font-size: 16px;
+        }
+
+        .login-hint .hint-credentials {
+            font-family: monospace;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+            color: #ffffff;
         }
 
         @media (max-width: 480px) {
@@ -585,6 +523,12 @@ if ($urlSuccess) {
     </style>
 </head>
 <body>
+
+    <!-- Floating decoration elements -->
+    <div class="float-element float-element-1"><i class="fas fa-leaf"></i></div>
+    <div class="float-element float-element-2"><i class="fas fa-recycle"></i></div>
+    <div class="float-element float-element-3"><i class="fas fa-trash-alt"></i></div>
+
     <div class="auth-container">
         <div class="auth-box">
             <div class="auth-header">
@@ -612,18 +556,18 @@ if ($urlSuccess) {
             </div>
 
             <!-- Alert Messages -->
-            <?php if ($error): ?>
-                <div class="alert alert-error">
-                    <span class="alert-icon"><i class="fas fa-exclamation-circle"></i></span>
-                    <span><?php echo htmlspecialchars($error); ?></span>
-                    <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
-                </div>
-            <?php endif; ?>
-
             <?php if ($success): ?>
                 <div class="alert alert-success">
                     <span class="alert-icon"><i class="fas fa-check-circle"></i></span>
                     <span><?php echo htmlspecialchars($success); ?></span>
+                    <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
+                </div>
+            <?php endif; ?>
+
+            <?php if ($error): ?>
+                <div class="alert alert-error">
+                    <span class="alert-icon"><i class="fas fa-exclamation-circle"></i></span>
+                    <span><?php echo htmlspecialchars($error); ?></span>
                     <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
                 </div>
             <?php endif; ?>
@@ -640,9 +584,8 @@ if ($urlSuccess) {
                     <div class="input-wrapper">
                         <i class="fas fa-envelope"></i>
                         <input type="email" id="email" name="email" 
-                               placeholder="Enter your email" required
-                               autocomplete="email"
-                               value="<?php echo isset($_POST['email']) ? htmlspecialchars($_POST['email']) : ''; ?>">
+                               placeholder="admin@wastemanagement.lusaka" required
+                               autocomplete="email">
                     </div>
                 </div>
 
@@ -696,19 +639,17 @@ if ($urlSuccess) {
             emailField.classList.add('success');
             passwordField.classList.add('success');
             
-            setTimeout(() => {
+            setTimeout(function() {
                 emailField.classList.remove('success');
                 passwordField.classList.remove('success');
             }, 2000);
-            
-            // Optionally auto-submit
-            // document.getElementById('loginForm').submit();
         }
 
         // =============================================
         // SHOW ALERT
         // =============================================
-        function showAlert(message, type = 'info') {
+        function showAlert(message, type) {
+            type = type || 'info';
             const alertContainer = document.getElementById('alertContainer');
             const alertDiv = document.createElement('div');
             alertDiv.className = `alert alert-${type}`;
@@ -723,38 +664,69 @@ if ($urlSuccess) {
             alertContainer.appendChild(alertDiv);
             
             if (type === 'success') {
-                setTimeout(() => {
+                setTimeout(function() {
                     if (alertDiv.parentElement) alertDiv.remove();
                 }, 5000);
             }
         }
 
         // =============================================
-        // FORM SUBMISSION WITH LOADING STATE
+        // FORM SUBMISSION
         // =============================================
-        document.getElementById('loginForm')?.addEventListener('submit', function(e) {
+        document.getElementById('loginForm')?.addEventListener('submit', async function(e) {
+            e.preventDefault();
+
             const email = document.getElementById('email').value.trim();
             const password = document.getElementById('password').value;
-            
+
             if (!email || !password) {
-                e.preventDefault();
                 showAlert('Please enter both email and password.', 'error');
                 return;
             }
-            
+
             // Show loading state
             const loginBtn = document.getElementById('loginBtn');
             loginBtn.classList.add('loading');
             loginBtn.disabled = true;
-        });
+            document.getElementById('alertContainer').innerHTML = '';
 
-        // =============================================
-        // AUTO-HIDE ALERTS
-        // =============================================
-        document.querySelectorAll('.alert-success, .alert-error').forEach(alert => {
-            setTimeout(() => {
-                alert.style.display = 'none';
-            }, 5000);
+            try {
+                const response = await fetch('/api/auth.php?action=login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ email: email, password: password })
+                });
+
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    const user = data.data;
+                    if (user.role === 'admin' || user.role === 'super_admin') {
+                        showAlert('Login successful! Redirecting...', 'success');
+                        setTimeout(function() {
+                            window.location.href = 'index.php';
+                        }, 1000);
+                    } else {
+                        // Not admin - logout and show error
+                        await fetch('/api/auth.php?action=logout', { method: 'POST' });
+                        showAlert('You do not have admin privileges.', 'error');
+                        loginBtn.classList.remove('loading');
+                        loginBtn.disabled = false;
+                    }
+                } else {
+                    showAlert(data.message || 'Invalid credentials.', 'error');
+                    document.getElementById('password').value = '';
+                    document.getElementById('password').focus();
+                    loginBtn.classList.remove('loading');
+                    loginBtn.disabled = false;
+                }
+            } catch (error) {
+                showAlert('Network error. Please try again.', 'error');
+                loginBtn.classList.remove('loading');
+                loginBtn.disabled = false;
+            }
         });
 
         // =============================================
@@ -772,5 +744,6 @@ if ($urlSuccess) {
         console.log('🔑 Password: Perazim1234$');
         console.log('💡 Tip: Use Ctrl+Shift+F to auto-fill credentials');
     </script>
+
 </body>
 </html>

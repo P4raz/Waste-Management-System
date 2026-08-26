@@ -1,6 +1,6 @@
 <?php
 // =============================================
-// LOGIN PAGE - COMPLETE REWRITE
+// LOGIN PAGE - COMPLETE FIX
 // =============================================
 
 error_reporting(E_ALL);
@@ -286,7 +286,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             <?php if ($justRegistered): ?>
                 <div class="alert alert-success">
                     <span class="alert-icon"><i class="fas fa-check-circle"></i></span>
-                    <span>Registration successful! Please check your email to verify your account before logging in.</span>
+                    <span>Registration successful! Please log in.</span>
                     <button class="alert-close" onclick="this.parentElement.style.display='none'">&times;</button>
                 </div>
             <?php endif; ?>
@@ -356,6 +356,9 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         const loginBtn = document.getElementById('loginBtn');
         const alertContainer = document.getElementById('alertContainer');
 
+        // =============================================
+        // SHOW ALERT FUNCTION
+        // =============================================
         function showAlert(message, type) {
             type = type || 'info';
             const alertDiv = document.createElement('div');
@@ -377,14 +380,33 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             }
         }
 
-        // Auto-hide success alerts from URL after 5 seconds
+        // =============================================
+        // AUTO-HIDE SUCCESS ALERTS FROM URL
+        // =============================================
         document.querySelectorAll('.alert-success').forEach(function(alert) {
             setTimeout(function() {
                 alert.style.display = 'none';
             }, 5000);
         });
 
-        // Form submission
+        // =============================================
+        // GET API URL - FIXED
+        // =============================================
+        function getApiUrl() {
+            // Get the current URL path
+            const currentPath = window.location.pathname;
+            
+            // If we're in the public folder, go up one level
+            if (currentPath.includes('/public/')) {
+                return '../api/auth.php?action=login';
+            } else {
+                return '/api/auth.php?action=login';
+            }
+        }
+
+        // =============================================
+        // FORM SUBMISSION - FIXED
+        // =============================================
         form.addEventListener('submit', async function(e) {
             e.preventDefault();
 
@@ -406,8 +428,12 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
                 password: password
             };
 
+            const apiUrl = getApiUrl();
+            console.log('Sending login request to:', apiUrl);
+            console.log('Login data:', loginData);
+
             try {
-                const response = await fetch('/api/auth.php?action=login', {
+                const response = await fetch(apiUrl, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -416,16 +442,33 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
                     body: JSON.stringify(loginData)
                 });
 
+                console.log('Response status:', response.status);
+                
+                // Get response text first
                 const responseText = await response.text();
-                let result;
-                try {
-                    result = JSON.parse(responseText);
-                } catch (parseError) {
-                    showAlert('Server returned invalid response. Please try again.', 'error');
+                console.log('Raw response:', responseText);
+
+                // Check if response is HTML (error page)
+                if (responseText.trim().startsWith('<!DOCTYPE') || responseText.trim().startsWith('<html')) {
+                    showAlert('API endpoint not found. Please check the URL.', 'error');
                     loginBtn.classList.remove('loading');
                     loginBtn.disabled = false;
                     return;
                 }
+
+                // Try to parse JSON
+                let result;
+                try {
+                    result = JSON.parse(responseText);
+                } catch (parseError) {
+                    console.error('JSON Parse Error:', parseError);
+                    showAlert('Server returned invalid response. Please check debug info.', 'error');
+                    loginBtn.classList.remove('loading');
+                    loginBtn.disabled = false;
+                    return;
+                }
+
+                console.log('Parsed response:', result);
 
                 if (result.status === 'success') {
                     showAlert('Login successful! Redirecting...', 'success');
@@ -440,7 +483,8 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
                     loginBtn.disabled = false;
                 }
             } catch (error) {
-                showAlert('Network error. Please check your connection and try again.', 'error');
+                console.error('Network Error:', error);
+                showAlert('Network error: ' + error.message, 'error');
                 loginBtn.classList.remove('loading');
                 loginBtn.disabled = false;
             }

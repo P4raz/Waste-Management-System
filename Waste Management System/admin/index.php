@@ -1,37 +1,27 @@
 <?php
 // =============================================
-// ADMIN DASHBOARD - WITH AUTO-REDIRECT TO ADMIN LOGIN
+// ADMIN DASHBOARD - WITH PROPER LOGOUT
 // =============================================
 
-// Enable error reporting for debugging
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
 
 // =============================================
 // ADMIN AUTHENTICATION CHECK
 // =============================================
-
-// Check if user is logged in
 if (!auth()->isAuthenticated()) {
-    // Not logged in - redirect to admin login
     header('Location: login.php?error=' . urlencode('Please login to access the admin dashboard.'));
     exit;
 }
 
-// Check if user has admin role
 $user = auth()->getCurrentUser();
 if (!$user || !in_array($user['role'], ['admin', 'super_admin'])) {
-    // User is not admin - logout and redirect to admin login with error
     auth()->logout();
-    header('Location: login.php?error=' . urlencode('You do not have admin privileges. Please login with an admin account.'));
+    header('Location: login.php?error=' . urlencode('You do not have admin privileges.'));
     exit;
 }
-
-// =============================================
-// LOAD DASHBOARD DATA
-// =============================================
 
 $db = db();
 
@@ -65,21 +55,11 @@ $stats = [
     ),
 ];
 
-$totalUsers = $stats['total_users']['count'] + $stats['total_admins']['count'];
-$totalNotifications = $stats['total_notifications']['count'];
-$totalReports = $stats['total_reports']['count'];
-
-// Get unread count for badge
-$unreadCount = $db->fetch(
-    "SELECT COUNT(DISTINCT n.notification_id) as count
-     FROM notifications n
-     LEFT JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
-         AND nd.user_id = :user_id
-     WHERE n.is_active = 1 
-     AND n.status = 'sent'
-     AND nd.read_at IS NULL",
-    ['user_id' => $user['user_id']]
-);
+$totalUsers = ($stats['total_users'] && isset($stats['total_users']['count'])) ? $stats['total_users']['count'] : 0;
+$totalAdmins = ($stats['total_admins'] && isset($stats['total_admins']['count'])) ? $stats['total_admins']['count'] : 0;
+$totalNotifications = ($stats['total_notifications'] && isset($stats['total_notifications']['count'])) ? $stats['total_notifications']['count'] : 0;
+$totalReports = ($stats['total_reports'] && isset($stats['total_reports']['count'])) ? $stats['total_reports']['count'] : 0;
+$activeAreas = ($stats['active_areas'] && isset($stats['active_areas']['count'])) ? $stats['active_areas']['count'] : 0;
 
 function getStatusBadge($status) {
     $badges = [
@@ -91,7 +71,31 @@ function getStatusBadge($status) {
         'scheduled' => '<span class="badge badge-scheduled"><i class="fas fa-clock"></i> Scheduled</span>',
         'draft' => '<span class="badge badge-draft"><i class="fas fa-pencil"></i> Draft</span>'
     ];
-    return $badges[$status] ?? '<span class="badge badge-default">' . ucfirst($status) . '</span>';
+    return isset($badges[$status]) ? $badges[$status] : '<span class="badge badge-default">' . ucfirst($status) . '</span>';
+}
+
+function getReportTypeLabel($type) {
+    $labels = [
+        'missed_collection' => 'Missed Collection',
+        'illegal_dumping' => 'Illegal Dumping',
+        'overflowing_bins' => 'Overflowing Bins',
+        'service_complaint' => 'Service Complaint',
+        'suggestion' => 'Suggestion',
+        'other' => 'Other'
+    ];
+    return isset($labels[$type]) ? $labels[$type] : ucfirst(str_replace('_', ' ', $type));
+}
+
+function getNotificationTypeLabel($type) {
+    $labels = [
+        'schedule_update' => 'Schedule Update',
+        'emergency' => 'Emergency',
+        'general' => 'General',
+        'recycling_tip' => 'Recycling Tip',
+        'event' => 'Event',
+        'alert' => 'Alert'
+    ];
+    return isset($labels[$type]) ? $labels[$type] : ucfirst(str_replace('_', ' ', $type));
 }
 ?>
 <!DOCTYPE html>
@@ -279,8 +283,25 @@ function getStatusBadge($status) {
 
         .dropdown-menu a i { width: 20px; text-align: center; }
         .dropdown-menu hr { border: none; border-top: 1px solid #e8e8e8; margin: 4px 0; }
-        .dropdown-menu .logout-link { color: #d32f2f; }
-        .dropdown-menu .logout-link:hover { background: #ffebee; color: #d32f2f; }
+        
+        /* =============================================
+           ADMIN LOGOUT BUTTON STYLES
+           ============================================= */
+        .dropdown-menu .logout-link {
+            color: #d32f2f;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .dropdown-menu .logout-link:hover {
+            background: #ffebee;
+            color: #b71c1c;
+        }
+        .dropdown-menu .logout-link i {
+            color: #d32f2f;
+        }
+        .dropdown-menu .logout-link:hover i {
+            color: #b71c1c;
+        }
 
         .page-container {
             max-width: 1280px;
@@ -308,6 +329,18 @@ function getStatusBadge($status) {
 
         .page-header-left h1 i { color: #2e7d32; }
         .page-header-left .subtitle { color: #6c757d; font-size: 14px; margin-top: 2px; }
+
+        .page-header-right .admin-badge-large {
+            background: #ff6f00;
+            color: white;
+            padding: 8px 20px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
 
         .stats-grid {
             display: grid;
@@ -356,7 +389,6 @@ function getStatusBadge($status) {
             color: #1a1a1a;
             line-height: 1.2;
         }
-
         .stat-card .stat-info .stat-label {
             font-size: 14px;
             color: #6c757d;
@@ -411,18 +443,17 @@ function getStatusBadge($status) {
             gap: 4px;
         }
 
-        .badge-active { background: #e8f5e9; color: #2e7d32; }
-        .badge-inactive { background: #ffebee; color: #d32f2f; }
-        .badge-verified { background: #e8f5e9; color: #2e7d32; }
-        .badge-unverified { background: #fff3e0; color: #f57c00; }
         .badge-pending { background: #fff3e0; color: #f57c00; }
-        .badge-resolved { background: #e8f5e9; color: #2e7d32; }
-        .badge-draft { background: #f5f5f5; color: #6c757d; }
-        .badge-scheduled { background: #e3f2fd; color: #1976d2; }
-        .badge-sent { background: #e8f5e9; color: #2e7d32; }
         .badge-progress { background: #e3f2fd; color: #1976d2; }
+        .badge-resolved { background: #e8f5e9; color: #2e7d32; }
         .badge-rejected { background: #ffebee; color: #d32f2f; }
+        .badge-sent { background: #e8f5e9; color: #2e7d32; }
+        .badge-scheduled { background: #e3f2fd; color: #1976d2; }
+        .badge-draft { background: #f5f5f5; color: #6c757d; }
         .badge-default { background: #e8e8e8; color: #6c757d; }
+
+        .empty-state { text-align: center; padding: 20px; color: #6c757d; }
+        .empty-state i { font-size: 32px; color: #e0e0e0; display: block; margin-bottom: 8px; }
 
         .quick-actions-grid {
             display: grid;
@@ -455,15 +486,11 @@ function getStatusBadge($status) {
             font-size: 28px;
             color: #2e7d32;
         }
-
         .quick-action-btn span {
             font-size: 13px;
             font-weight: 500;
             text-align: center;
         }
-
-        .empty-state { text-align: center; padding: 20px; color: #6c757d; }
-        .empty-state i { font-size: 32px; color: #e0e0e0; display: block; margin-bottom: 8px; }
 
         @media (max-width: 1024px) {
             .stats-grid { grid-template-columns: repeat(2, 1fr); }
@@ -478,9 +505,14 @@ function getStatusBadge($status) {
             .navbar-brand .brand-text { font-size: 18px; }
             .page-header { flex-direction: column; align-items: flex-start; }
             .page-header-left h1 { font-size: 24px; }
+            .page-header-right { width: 100%; }
+            .page-header-right .admin-badge-large { width: 100%; justify-content: center; }
             .stats-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
             .stat-card { padding: 16px; }
+            .stat-card .stat-icon { width: 44px; height: 44px; font-size: 18px; }
+            .stat-card .stat-info .stat-number { font-size: 22px; }
             .card { padding: 18px; }
+            .quick-actions-grid { grid-template-columns: repeat(2, 1fr); }
             .dropdown-menu { right: -20px; }
         }
 
@@ -490,6 +522,7 @@ function getStatusBadge($status) {
             .navbar-brand .brand-icon { width: 34px; height: 34px; font-size: 16px; }
             .navbar-brand .brand-text { font-size: 16px; }
             .navbar-menu a { padding: 4px 8px; font-size: 12px; }
+            .navbar-menu a .badge { font-size: 9px; padding: 1px 6px; }
             .dropdown-toggle { padding: 4px 8px; font-size: 12px; }
             .dropdown-toggle .avatar { width: 28px; height: 28px; font-size: 12px; }
             .page-container { padding: 16px 12px 30px; }
@@ -507,6 +540,7 @@ function getStatusBadge($status) {
     </style>
 </head>
 <body>
+
     <nav class="navbar">
         <div class="navbar-container">
             <a href="index.php" class="navbar-brand">
@@ -531,7 +565,10 @@ function getStatusBadge($status) {
                         <a href="../public/profile.php"><i class="fas fa-user"></i> My Profile</a>
                         <a href="settings.php"><i class="fas fa-cog"></i> Admin Settings</a>
                         <hr>
-                        <a href="../api/logout.php" class="logout-link" id="logoutBtn">
+                        <!-- =============================================
+                        ADMIN LOGOUT - Redirects to Admin Login
+                        ============================================= -->
+                        <a href="#" class="logout-link" id="logoutBtn">
                             <i class="fas fa-sign-out-alt"></i> Logout
                         </a>
                     </div>
@@ -543,11 +580,14 @@ function getStatusBadge($status) {
     <div class="page-container">
         <div class="page-header">
             <div class="page-header-left">
-                <h1>
-                    <i class="fas fa-chart-pie"></i>
-                    Admin Dashboard
-                </h1>
+                <h1><i class="fas fa-chart-pie"></i> Admin Dashboard</h1>
                 <div class="subtitle">Overview of your waste management system</div>
+            </div>
+            <div class="page-header-right">
+                <div class="admin-badge-large">
+                    <i class="fas fa-shield-alt"></i>
+                    <?php echo ucfirst($user['role']); ?> Access
+                </div>
             </div>
         </div>
 
@@ -555,11 +595,10 @@ function getStatusBadge($status) {
             <div class="stat-card">
                 <div class="stat-icon green"><i class="fas fa-users"></i></div>
                 <div class="stat-info">
-                    <div class="stat-number"><?php echo $totalUsers; ?></div>
+                    <div class="stat-number"><?php echo $totalUsers + $totalAdmins; ?></div>
                     <div class="stat-label">Total Users</div>
                 </div>
             </div>
-
             <div class="stat-card">
                 <div class="stat-icon blue"><i class="fas fa-bell"></i></div>
                 <div class="stat-info">
@@ -567,7 +606,6 @@ function getStatusBadge($status) {
                     <div class="stat-label">Notifications</div>
                 </div>
             </div>
-
             <div class="stat-card">
                 <div class="stat-icon orange"><i class="fas fa-flag"></i></div>
                 <div class="stat-info">
@@ -575,11 +613,10 @@ function getStatusBadge($status) {
                     <div class="stat-label">Reports</div>
                 </div>
             </div>
-
             <div class="stat-card">
                 <div class="stat-icon red"><i class="fas fa-map-marker-alt"></i></div>
                 <div class="stat-info">
-                    <div class="stat-number"><?php echo $stats['active_areas']['count']; ?></div>
+                    <div class="stat-number"><?php echo $activeAreas; ?></div>
                     <div class="stat-label">Active Areas</div>
                 </div>
             </div>
@@ -645,11 +682,11 @@ function getStatusBadge($status) {
                                         <td><?php echo htmlspecialchars($u['email']); ?></td>
                                         <td>
                                             <?php if (!$u['is_active']): ?>
-                                                <span class="badge badge-inactive"><i class="fas fa-times"></i> Inactive</span>
+                                                <span class="badge badge-rejected"><i class="fas fa-times"></i> Inactive</span>
                                             <?php elseif (!$u['is_verified']): ?>
-                                                <span class="badge badge-unverified"><i class="fas fa-clock"></i> Unverified</span>
+                                                <span class="badge badge-pending"><i class="fas fa-clock"></i> Unverified</span>
                                             <?php else: ?>
-                                                <span class="badge badge-active"><i class="fas fa-check"></i> Active</span>
+                                                <span class="badge badge-resolved"><i class="fas fa-check"></i> Active</span>
                                             <?php endif; ?>
                                         </td>
                                     </tr>
@@ -662,11 +699,17 @@ function getStatusBadge($status) {
         </div>
     </div>
 
+    <!-- =============================================
+    ADMIN LOGOUT SCRIPT
+    ============================================= -->
     <script>
+        // =============================================
+        // ADMIN LOGOUT - Redirects to Admin Login
+        // =============================================
         document.getElementById('logoutBtn')?.addEventListener('click', function(e) {
             e.preventDefault();
             if (confirm('Are you sure you want to logout?')) {
-                window.location.href = '../api/logout.php';
+                window.location.href = '../api/admin_logout.php';
             }
         });
 
@@ -677,15 +720,19 @@ function getStatusBadge($status) {
 
         document.addEventListener('click', function(e) {
             if (!e.target.closest('.dropdown')) {
-                document.querySelectorAll('.dropdown').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.dropdown').forEach(function(el) {
+                    el.classList.remove('active');
+                });
             }
         });
 
         console.log('🔐 Admin Dashboard loaded');
         console.log('👤 Admin:', '<?php echo htmlspecialchars($user['full_name']); ?>');
-        console.log('📊 Total Users:', <?php echo $totalUsers; ?>);
+        console.log('📊 Total Users:', <?php echo $totalUsers + $totalAdmins; ?>);
         console.log('📊 Total Notifications:', <?php echo $totalNotifications; ?>);
         console.log('📊 Total Reports:', <?php echo $totalReports; ?>);
+        console.log('🚪 Click Logout to return to admin login');
     </script>
+
 </body>
 </html>

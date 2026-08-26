@@ -1,27 +1,32 @@
 <?php
 // =============================================
-// REGISTRATION PAGE - COMPLETE FIXED VERSION
+// REGISTER PAGE - COMPLETE FIX
 // =============================================
 
-// Set error reporting
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
 
 // If already logged in, redirect to dashboard
-if (auth()->isAuthenticated()) {
-    header('Location: dashboard.php');
-    exit;
+if (isset($_SESSION['user_id']) && $_SESSION['user_id'] > 0) {
+    $db = db();
+    $userCheck = $db->fetch(
+        "SELECT user_id FROM users WHERE user_id = ? AND is_active = 1",
+        [$_SESSION['user_id']]
+    );
+    if ($userCheck) {
+        header('Location: dashboard.php');
+        exit;
+    }
 }
 
 // Get all areas for dropdown
 $db = db();
 $areas = $db->fetchAll("SELECT area_id, area_name FROM areas WHERE is_active = 1 ORDER BY area_name");
-
-// Check for registration status from URL
-$status = isset($_GET['status']) ? $_GET['status'] : '';
-$message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
+if (!is_array($areas)) {
+    $areas = array();
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -33,6 +38,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
+
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
             min-height: 100vh;
@@ -42,6 +48,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             padding: 40px 20px;
             background: linear-gradient(135deg, #f8faf8 0%, #e8f5e9 100%);
         }
+
         .auth-container { width: 100%; max-width: 520px; }
         .auth-box {
             background: white;
@@ -49,6 +56,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             padding: 48px 40px;
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.08);
         }
+
         .auth-header { text-align: center; margin-bottom: 36px; }
         .auth-header .brand-icon {
             font-size: 48px;
@@ -63,7 +71,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         .auth-header p { color: #6c757d; font-size: 15px; }
         .auth-header p a { color: #2e7d32; text-decoration: none; font-weight: 600; }
         .auth-header p a:hover { text-decoration: underline; }
-        
+
         .form-group { margin-bottom: 20px; }
         .form-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; color: #1a1a1a; }
         .form-group label .required { color: #d32f2f; }
@@ -104,7 +112,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         }
         .form-group .error-message.show { display: block; }
         .form-group .helper-text { font-size: 13px; color: #6c757d; margin-top: 4px; }
-        
+
         .password-strength {
             margin-top: 8px;
             height: 4px;
@@ -123,7 +131,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         .password-strength .bar.strong { background: #2e7d32; width: 75%; }
         .password-strength .bar.very-strong { background: #1b5e20; width: 100%; }
         .password-hint { font-size: 12px; color: #6c757d; margin-top: 4px; }
-        
+
         .form-group .checkbox-group {
             display: flex;
             align-items: flex-start;
@@ -147,7 +155,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         }
         .form-group .checkbox-group label a { color: #2e7d32; text-decoration: none; font-weight: 600; }
         .form-group .checkbox-group label a:hover { text-decoration: underline; }
-        
+
         .btn-register {
             width: 100%;
             padding: 14px;
@@ -174,8 +182,12 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         .btn-register .spinner { display: none; animation: spin 1s linear infinite; }
         .btn-register.loading .spinner { display: inline-block; }
         .btn-register.loading .btn-text { display: none; }
-        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
-        
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
         .auth-footer {
             text-align: center;
             margin-top: 24px;
@@ -186,7 +198,7 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         }
         .auth-footer a { color: #2e7d32; text-decoration: none; font-weight: 600; }
         .auth-footer a:hover { text-decoration: underline; }
-        
+
         .alert {
             padding: 14px 18px;
             border-radius: 12px;
@@ -210,25 +222,9 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             opacity: 0.7;
         }
         .alert .alert-close:hover { opacity: 1; }
-        
+
         .terms-text { font-size: 12px; color: #6c757d; text-align: center; margin-top: 12px; }
-        
-        #debugInfo {
-            margin-top: 20px;
-            padding: 16px;
-            background: #f8f9fa;
-            border-radius: 8px;
-            font-size: 12px;
-            font-family: monospace;
-            color: #495057;
-            display: none;
-            border: 1px solid #dee2e6;
-            max-height: 300px;
-            overflow: auto;
-            white-space: pre-wrap;
-            word-wrap: break-word;
-        }
-        
+
         @media (max-width: 480px) {
             .auth-box { padding: 32px 20px; }
             .auth-header h1 { font-size: 24px; }
@@ -244,17 +240,6 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
                 <h1>Create Account</h1>
                 <p>Join the WasteAlert community in Lusaka</p>
             </div>
-
-            <!-- Alert Messages from URL -->
-            <?php if ($status && $message): ?>
-                <div class="alert alert-<?php echo $status === 'success' ? 'success' : 'error'; ?>">
-                    <span class="alert-icon">
-                        <i class="fas <?php echo $status === 'success' ? 'fa-check-circle' : 'fa-exclamation-circle'; ?>"></i>
-                    </span>
-                    <span><?php echo htmlspecialchars($message); ?></span>
-                    <button class="alert-close" onclick="this.parentElement.style.display='none'">&times;</button>
-                </div>
-            <?php endif; ?>
 
             <!-- Dynamic Alert Container -->
             <div id="alertContainer"></div>
@@ -304,8 +289,8 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
                         <select id="area_id" name="area_id" required>
                             <option value="">Select your area in Lusaka</option>
                             <?php foreach ($areas as $area): ?>
-                                <option value="<?php echo $area['area_id']; ?>">
-                                    <?php echo htmlspecialchars($area['area_name']); ?>
+                                <option value="<?php echo isset($area['area_id']) ? $area['area_id'] : ''; ?>">
+                                    <?php echo htmlspecialchars(isset($area['area_name']) ? $area['area_name'] : ''); ?>
                                 </option>
                             <?php endforeach; ?>
                         </select>
@@ -365,9 +350,6 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             <div class="terms-text">
                 <i class="fas fa-shield-alt"></i> Your data is secure and private
             </div>
-            
-            <!-- Debug Info -->
-            <div id="debugInfo"></div>
         </div>
     </div>
 
@@ -376,7 +358,6 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
         const form = document.getElementById('registerForm');
         const registerBtn = document.getElementById('registerBtn');
         const alertContainer = document.getElementById('alertContainer');
-        const debugInfo = document.getElementById('debugInfo');
 
         // Password strength checker
         const passwordInput = document.getElementById('password');
@@ -407,27 +388,55 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             return Math.min(score, 100);
         }
 
+        function showAlert(message, type) {
+            type = type || 'info';
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.innerHTML = `
+                <span class="alert-icon">
+                    <i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i>
+                </span>
+                <span>${message}</span>
+                <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
+            `;
+            alertContainer.innerHTML = '';
+            alertContainer.appendChild(alertDiv);
+            if (type === 'success') {
+                setTimeout(function() {
+                    if (alertDiv.parentElement) alertDiv.remove();
+                }, 10000);
+            }
+        }
+
         // Real-time validation
         const fields = {
             full_name: {
                 element: document.getElementById('full_name'),
                 error: document.getElementById('full_name_error'),
-                validate: function(value) { return value.trim().length >= 2; }
+                validate: function(value) {
+                    return value.trim().length >= 2;
+                }
             },
             email: {
                 element: document.getElementById('email'),
                 error: document.getElementById('email_error'),
-                validate: function(value) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value); }
+                validate: function(value) {
+                    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+                }
             },
             phone_number: {
                 element: document.getElementById('phone_number'),
                 error: document.getElementById('phone_error'),
-                validate: function(value) { return /^(\+260|0)[0-9]{9}$/.test(value.replace(/\s/g, '')); }
+                validate: function(value) {
+                    return /^(\+260|0)[0-9]{9}$/.test(value.replace(/\s/g, ''));
+                }
             },
             area_id: {
                 element: document.getElementById('area_id'),
                 error: document.getElementById('area_error'),
-                validate: function(value) { return value !== ''; }
+                validate: function(value) {
+                    return value !== '';
+                }
             },
             password: {
                 element: document.getElementById('password'),
@@ -443,27 +452,35 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             password_confirmation: {
                 element: document.getElementById('password_confirmation'),
                 error: document.getElementById('password_confirmation_error'),
-                validate: function(value) { return value === document.getElementById('password').value; }
+                validate: function(value) {
+                    return value === document.getElementById('password').value;
+                }
             },
             terms: {
                 element: document.getElementById('terms'),
                 error: document.getElementById('terms_error'),
-                validate: function(value) { return document.getElementById('terms').checked; }
+                validate: function(value) {
+                    return document.getElementById('terms').checked;
+                }
             }
         };
 
-        Object.values(fields).forEach(field => {
+        Object.values(fields).forEach(function(field) {
             if (field.element) {
-                field.element.addEventListener('blur', function() { validateField(field); });
+                field.element.addEventListener('blur', function() {
+                    validateField(field);
+                });
                 field.element.addEventListener('input', function() {
-                    if (field.element.classList.contains('error')) { validateField(field); }
+                    if (field.element.classList.contains('error')) {
+                        validateField(field);
+                    }
                 });
             }
         });
 
         function validateField(field) {
-            const value = field.element.type === 'checkbox' ? field.element.checked : field.element.value;
-            const isValid = field.validate(value);
+            var value = field.element.type === 'checkbox' ? field.element.checked : field.element.value;
+            var isValid = field.validate(value);
             if (!isValid) {
                 field.element.classList.add('error');
                 field.error.classList.add('show');
@@ -474,47 +491,12 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             return isValid;
         }
 
-        function showAlert(message, type = 'info') {
-            const alertDiv = document.createElement('div');
-            alertDiv.className = `alert alert-${type}`;
-            alertDiv.innerHTML = `
-                <span class="alert-icon">
-                    <i class="fas ${type === 'success' ? 'fa-check-circle' : type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle'}"></i>
-                </span>
-                <span>${message}</span>
-                <button class="alert-close" onclick="this.parentElement.remove()">&times;</button>
-            `;
-            alertContainer.innerHTML = '';
-            alertContainer.appendChild(alertDiv);
-            if (type === 'success') {
-                setTimeout(() => { if (alertDiv.parentElement) alertDiv.remove(); }, 10000);
-            }
-        }
-
-        function showDebug(data) {
-            debugInfo.style.display = 'block';
-            debugInfo.textContent = 'Debug Info:\n' + JSON.stringify(data, null, 2);
-        }
-
-        // Get the correct API URL
-        function getApiUrl() {
-            const currentPath = window.location.pathname;
-            // If we're in the public folder, go up one level
-            if (currentPath.includes('/public/')) {
-                return '../api/auth.php?action=register';
-            } else if (currentPath.includes('/Waste Management System/')) {
-                return '/Waste Management System/api/auth.php?action=register';
-            } else {
-                return '/api/auth.php?action=register';
-            }
-        }
-
         // Form submission
         form.addEventListener('submit', async function(e) {
             e.preventDefault();
 
-            let allValid = true;
-            Object.values(fields).forEach(field => {
+            var allValid = true;
+            Object.values(fields).forEach(function(field) {
                 if (!validateField(field)) allValid = false;
             });
 
@@ -526,22 +508,18 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
             registerBtn.classList.add('loading');
             registerBtn.disabled = true;
             alertContainer.innerHTML = '';
-            debugInfo.style.display = 'none';
 
-            const formData = new FormData(form);
-            const data = {};
-            formData.forEach((value, key) => {
+            var formData = new FormData(form);
+            var data = {};
+            formData.forEach(function(value, key) {
                 data[key] = value;
             });
             delete data.terms;
 
             console.log('Sending registration data:', data);
 
-            const apiUrl = getApiUrl();
-            console.log('API URL:', apiUrl);
-
             try {
-                const response = await fetch(apiUrl, {
+                var response = await fetch('../api/auth.php?action=register', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -550,34 +528,25 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
                     body: JSON.stringify(data)
                 });
 
-                const responseText = await response.text();
+                var responseText = await response.text();
                 console.log('Raw response:', responseText);
-                
-                showDebug({ 
-                    url: apiUrl, 
-                    status: response.status, 
-                    statusText: response.statusText,
-                    response: responseText.substring(0, 500)
-                });
 
-                let result;
+                var result;
                 try {
                     result = JSON.parse(responseText);
                 } catch (parseError) {
                     console.error('JSON Parse Error:', parseError);
-                    showAlert('Server returned invalid response. Please check the debug info.', 'error');
+                    showAlert('Server returned invalid response. Please try again.', 'error');
                     registerBtn.classList.remove('loading');
                     registerBtn.disabled = false;
                     return;
                 }
 
-                console.log('Parsed response:', result);
-
                 if (result.status === 'success') {
                     showAlert(result.message || 'Registration successful!', 'success');
                     form.reset();
                     strengthBar.style.width = '0%';
-                    setTimeout(() => {
+                    setTimeout(function() {
                         window.location.href = 'login.php?registered=1&email=' + encodeURIComponent(data.email);
                     }, 3000);
                 } else {
@@ -585,11 +554,6 @@ $message = isset($_GET['message']) ? urldecode($_GET['message']) : '';
                 }
             } catch (error) {
                 console.error('Network Error:', error);
-                showDebug({ 
-                    error: error.message,
-                    apiUrl: apiUrl,
-                    type: 'Network Error'
-                });
                 showAlert('Network error. Please check your connection and try again.', 'error');
             } finally {
                 registerBtn.classList.remove('loading');

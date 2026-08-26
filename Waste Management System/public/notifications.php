@@ -30,6 +30,52 @@ $filterSearch = isset($_GET['search']) ? $_GET['search'] : '';
 // =============================================
 // FIXED: Get notifications from delivery table
 // =============================================
+
+// First, check if there are any notifications for this user's area
+$areaId = isset($user['area_id']) ? $user['area_id'] : null;
+
+// Check if there are any sent notifications
+$sentNotifications = $db->fetch(
+    "SELECT COUNT(*) as count FROM notifications 
+     WHERE status = 'sent' AND is_active = 1 
+     AND (target_area_id IS NULL OR target_area_id = ?)",
+    [$areaId]
+);
+
+$hasSentNotifications = ($sentNotifications && isset($sentNotifications['count']) && $sentNotifications['count'] > 0);
+
+// If there are sent notifications, make sure this user has delivery records
+if ($hasSentNotifications) {
+    // Get all sent notifications for this user's area
+    $allNotifs = $db->fetchAll(
+        "SELECT notification_id FROM notifications 
+         WHERE status = 'sent' AND is_active = 1 
+         AND (target_area_id IS NULL OR target_area_id = ?)",
+        [$areaId]
+    );
+    
+    foreach ($allNotifs as $notif) {
+        // Check if delivery exists for this user
+        $exists = $db->fetch(
+            "SELECT delivery_id FROM notification_delivery 
+             WHERE notification_id = ? AND user_id = ? AND delivery_method = 'in_app'",
+            [$notif['notification_id'], $user['user_id']]
+        );
+        
+        if (!$exists) {
+            // Create delivery record
+            $db->insert('notification_delivery', [
+                'notification_id' => $notif['notification_id'],
+                'user_id' => $user['user_id'],
+                'delivery_method' => 'in_app',
+                'status' => 'pending',
+                'created_at' => date('Y-m-d H:i:s')
+            ]);
+        }
+    }
+}
+
+// Build the WHERE clause
 $whereConditions = [
     "n.is_active = 1",
     "n.status = 'sent'",
@@ -39,7 +85,7 @@ $whereConditions = [
 ];
 $params = [
     'user_id' => $user['user_id'],
-    'area_id' => isset($user['area_id']) ? $user['area_id'] : null
+    'area_id' => $areaId
 ];
 
 if ($filterPriority) {
@@ -68,12 +114,12 @@ $whereClause = implode(' AND ', $whereConditions);
 // Get total count
 $countSql = "SELECT COUNT(DISTINCT n.notification_id) as count
              FROM notifications n
-             JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+             INNER JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
                  AND nd.user_id = :user_id
                  AND nd.delivery_method = 'in_app'
              WHERE {$whereClause}";
 $totalCountResult = $db->fetch($countSql, $params);
-$totalCount = ($totalCountResult && isset($totalCountResult['count'])) ? $totalCountResult['count'] : 0;
+$totalCount = ($totalCountResult && isset($totalCountResult['count'])) ? (int)$totalCountResult['count'] : 0;
 $totalPages = $totalCount > 0 ? ceil($totalCount / $limit) : 1;
 
 // Get notifications with delivery status
@@ -85,7 +131,7 @@ $sql = "SELECT n.*,
                nd.status as delivery_status,
                CASE WHEN nd.read_at IS NOT NULL THEN 1 ELSE 0 END as is_read
         FROM notifications n
-        JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+        INNER JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
             AND nd.user_id = :user_id
             AND nd.delivery_method = 'in_app'
         WHERE {$whereClause}
@@ -101,13 +147,16 @@ $sql = "SELECT n.*,
 
 $notifications = $db->fetchAll($sql, $params);
 
-// If no notifications found via JOIN, try LEFT JOIN as fallback
-if (empty($notifications)) {
+// If still no notifications, try LEFT JOIN as fallback
+if (empty($notifications) && $hasSentNotifications) {
     $sqlFallback = "SELECT n.*, 
-                           NULL as read_at,
-                           'pending' as delivery_status,
-                           0 as is_read
+                           nd.read_at,
+                           nd.status as delivery_status,
+                           CASE WHEN nd.read_at IS NOT NULL THEN 1 ELSE 0 END as is_read
                     FROM notifications n
+                    LEFT JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+                        AND nd.user_id = :user_id
+                        AND nd.delivery_method = 'in_app'
                     WHERE n.is_active = 1 
                     AND n.status = 'sent'
                     AND (n.target_area_id IS NULL OR n.target_area_id = :area_id)
@@ -122,7 +171,8 @@ if (empty($notifications)) {
                     LIMIT :limit OFFSET :offset";
     
     $notifications = $db->fetchAll($sqlFallback, [
-        'area_id' => isset($user['area_id']) ? $user['area_id'] : null,
+        'user_id' => $user['user_id'],
+        'area_id' => $areaId,
         'limit' => $limit,
         'offset' => $offset
     ]);
@@ -132,7 +182,7 @@ if (empty($notifications)) {
 $unreadResult = $db->fetch(
     "SELECT COUNT(DISTINCT n.notification_id) as count
      FROM notifications n
-     JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+     INNER JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
          AND nd.user_id = :user_id
          AND nd.delivery_method = 'in_app'
      WHERE n.is_active = 1 
@@ -141,10 +191,10 @@ $unreadResult = $db->fetch(
      AND nd.read_at IS NULL",
     [
         'user_id' => $user['user_id'],
-        'area_id' => isset($user['area_id']) ? $user['area_id'] : null
+        'area_id' => $areaId
     ]
 );
-$unreadCount = ($unreadResult && isset($unreadResult['count'])) ? $unreadResult['count'] : 0;
+$unreadCount = ($unreadResult && isset($unreadResult['count'])) ? (int)$unreadResult['count'] : 0;
 
 // =============================================
 // HELPER FUNCTIONS
@@ -195,6 +245,22 @@ function getTypeLabel($type) {
     ];
     return isset($labels[$type]) ? $labels[$type] : ucfirst(str_replace('_', ' ', $type));
 }
+
+function formatDate($date, $format = 'F d, Y h:i A') {
+    if (empty($date)) return '';
+    $timestamp = is_numeric($date) ? (int)$date : strtotime($date);
+    if ($timestamp === false || $timestamp === -1) return '';
+    return date($format, $timestamp);
+}
+
+function safeSubstr($string, $length = 120) {
+    if (empty($string)) return '';
+    $string = htmlspecialchars($string, ENT_QUOTES, 'UTF-8');
+    if (strlen($string) > $length) {
+        return substr($string, 0, $length) . '...';
+    }
+    return $string;
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -205,7 +271,6 @@ function getTypeLabel($type) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
-        /* Same styles as before - keeping it concise */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Inter', sans-serif;
@@ -231,35 +296,183 @@ function getTypeLabel($type) {
             border-bottom: 1px solid rgba(0, 0, 0, 0.04);
         }
 
-        .navbar-container { max-width: 1280px; width: 100%; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
-        .navbar-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
-        .navbar-brand .brand-icon { width: 42px; height: 42px; background: linear-gradient(135deg, #2e7d32, #1b5e20); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; }
-        .navbar-brand .brand-text { font-size: 22px; font-weight: 800; color: #1a1a1a; letter-spacing: -0.5px; }
+        .navbar-container {
+            max-width: 1280px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .navbar-brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-decoration: none;
+        }
+
+        .navbar-brand .brand-icon {
+            width: 42px;
+            height: 42px;
+            background: linear-gradient(135deg, #2e7d32, #1b5e20);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 20px;
+        }
+
+        .navbar-brand .brand-text {
+            font-size: 22px;
+            font-weight: 800;
+            color: #1a1a1a;
+            letter-spacing: -0.5px;
+        }
+
         .navbar-brand .brand-text span { color: #2e7d32; }
 
-        .navbar-menu { display: flex; align-items: center; gap: 4px; }
-        .navbar-menu a { color: #4a4a4a; text-decoration: none; padding: 10px 18px; border-radius: 10px; font-weight: 500; font-size: 14px; transition: all 0.3s ease; display: flex; align-items: center; gap: 8px; }
-        .navbar-menu a:hover { background: rgba(46, 125, 50, 0.08); color: #2e7d32; }
-        .navbar-menu a.active { color: #2e7d32; background: rgba(46, 125, 50, 0.1); }
-        .navbar-menu a .badge { background: #d32f2f; color: white; font-size: 11px; padding: 2px 8px; border-radius: 50px; margin-left: 2px; font-weight: 700; }
+        .navbar-menu {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
 
-        .dropdown { position: relative; cursor: pointer; }
-        .dropdown-toggle { padding: 10px 18px; border-radius: 10px; transition: all 0.3s ease; display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; color: #4a4a4a; background: none; border: none; font-family: 'Inter', sans-serif; cursor: pointer; }
-        .dropdown-toggle:hover { background: rgba(46, 125, 50, 0.08); color: #2e7d32; }
-        .dropdown-toggle .avatar { width: 32px; height: 32px; background: linear-gradient(135deg, #2e7d32, #1b5e20); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 14px; }
+        .navbar-menu a {
+            color: #4a4a4a;
+            text-decoration: none;
+            padding: 10px 18px;
+            border-radius: 10px;
+            font-weight: 500;
+            font-size: 14px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
 
-        .dropdown-menu { display: none; position: absolute; right: 0; top: 100%; background: white; min-width: 220px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12); margin-top: 8px; padding: 8px 0; border: 1px solid rgba(0, 0, 0, 0.04); }
-        .dropdown:hover .dropdown-menu, .dropdown.active .dropdown-menu { display: block; }
-        .dropdown-menu a { display: flex; align-items: center; gap: 12px; padding: 10px 20px; color: #4a4a4a; text-decoration: none; transition: all 0.3s ease; font-size: 14px; }
-        .dropdown-menu a:hover { background: #f8faf8; color: #2e7d32; }
+        .navbar-menu a:hover {
+            background: rgba(46, 125, 50, 0.08);
+            color: #2e7d32;
+        }
+
+        .navbar-menu a.active {
+            color: #2e7d32;
+            background: rgba(46, 125, 50, 0.1);
+        }
+
+        .navbar-menu a .badge {
+            background: #d32f2f;
+            color: white;
+            font-size: 11px;
+            padding: 2px 8px;
+            border-radius: 50px;
+            margin-left: 2px;
+            font-weight: 700;
+        }
+
+        .dropdown {
+            position: relative;
+            cursor: pointer;
+        }
+
+        .dropdown-toggle {
+            padding: 10px 18px;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 500;
+            font-size: 14px;
+            color: #4a4a4a;
+            background: none;
+            border: none;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+        }
+
+        .dropdown-toggle:hover {
+            background: rgba(46, 125, 50, 0.08);
+            color: #2e7d32;
+        }
+
+        .dropdown-toggle .avatar {
+            width: 32px;
+            height: 32px;
+            background: linear-gradient(135deg, #2e7d32, #1b5e20);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .dropdown-menu {
+            display: none;
+            position: absolute;
+            right: 0;
+            top: 100%;
+            background: white;
+            min-width: 220px;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
+            margin-top: 8px;
+            padding: 8px 0;
+            border: 1px solid rgba(0, 0, 0, 0.04);
+        }
+
+        .dropdown:hover .dropdown-menu,
+        .dropdown.active .dropdown-menu { display: block; }
+
+        .dropdown-menu a {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 20px;
+            color: #4a4a4a;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            font-size: 14px;
+        }
+
+        .dropdown-menu a:hover {
+            background: #f8faf8;
+            color: #2e7d32;
+        }
+
         .dropdown-menu a i { width: 20px; text-align: center; }
         .dropdown-menu hr { border: none; border-top: 1px solid #e8e8e8; margin: 4px 0; }
         .dropdown-menu .logout-link { color: #d32f2f; cursor: pointer; }
         .dropdown-menu .logout-link:hover { background: #ffebee; color: #d32f2f; }
 
-        .page-container { max-width: 1280px; margin: 0 auto; padding: 24px 20px 40px; }
-        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
-        .page-header-left h1 { font-size: 28px; font-weight: 800; color: #1a1a1a; display: flex; align-items: center; gap: 12px; }
+        .page-container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 24px 20px 40px;
+        }
+
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .page-header-left h1 {
+            font-size: 28px;
+            font-weight: 800;
+            color: #1a1a1a;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
         .page-header-left h1 i { color: #2e7d32; }
         .page-header-left .subtitle { color: #6c757d; font-size: 14px; margin-top: 2px; }
 
@@ -276,7 +489,8 @@ function getTypeLabel($type) {
             align-items: center;
         }
 
-        .filter-bar select, .filter-bar input[type="text"] {
+        .filter-bar select,
+        .filter-bar input[type="text"] {
             padding: 8px 14px;
             border: 2px solid #e8e8e8;
             border-radius: 10px;
@@ -287,7 +501,8 @@ function getTypeLabel($type) {
             min-width: 140px;
         }
 
-        .filter-bar select:focus, .filter-bar input[type="text"]:focus {
+        .filter-bar select:focus,
+        .filter-bar input[type="text"]:focus {
             outline: none;
             border-color: #2e7d32;
             background: white;
@@ -303,13 +518,47 @@ function getTypeLabel($type) {
             padding-right: 36px;
         }
 
-        .filter-bar .search-wrapper { position: relative; flex: 1; min-width: 200px; }
-        .filter-bar .search-wrapper i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #6c757d; font-size: 14px; }
-        .filter-bar .search-wrapper input { width: 100%; padding-left: 40px; min-width: 0; }
-        .filter-bar .filter-clear { color: #6c757d; text-decoration: none; font-size: 13px; font-weight: 500; padding: 8px 14px; border-radius: 10px; transition: all 0.3s ease; }
-        .filter-bar .filter-clear:hover { background: #f0f0f0; color: #1a1a1a; }
+        .filter-bar .search-wrapper {
+            position: relative;
+            flex: 1;
+            min-width: 200px;
+        }
 
-        .notifications-container { display: flex; flex-direction: column; gap: 12px; }
+        .filter-bar .search-wrapper i {
+            position: absolute;
+            left: 14px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #6c757d;
+            font-size: 14px;
+        }
+
+        .filter-bar .search-wrapper input {
+            width: 100%;
+            padding-left: 40px;
+            min-width: 0;
+        }
+
+        .filter-bar .filter-clear {
+            color: #6c757d;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 500;
+            padding: 8px 14px;
+            border-radius: 10px;
+            transition: all 0.3s ease;
+        }
+
+        .filter-bar .filter-clear:hover {
+            background: #f0f0f0;
+            color: #1a1a1a;
+        }
+
+        .notifications-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
 
         .notification-item {
             background: white;
@@ -323,21 +572,93 @@ function getTypeLabel($type) {
             position: relative;
         }
 
-        .notification-item:hover { transform: translateX(4px); box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08); }
-        .notification-item.unread { background: #f8faf8; border-left-color: #2e7d32; }
-        .notification-item.urgent { border-left-color: #d32f2f; }
-        .notification-item.high { border-left-color: #f57c00; }
+        .notification-item:hover {
+            transform: translateX(4px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+        }
 
-        .notification-item .notif-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; gap: 12px; }
-        .notification-item .notif-left { display: flex; align-items: flex-start; gap: 16px; flex: 1; }
-        .notification-item .notif-icon { width: 48px; height: 48px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; font-size: 20px; color: white; }
-        .notification-item .notif-content { flex: 1; }
-        .notification-item .notif-title { font-size: 17px; font-weight: 700; color: #1a1a1a; margin-bottom: 4px; }
-        .notification-item .notif-message { font-size: 15px; color: #4a4a4a; line-height: 1.6; margin-bottom: 12px; }
-        .notification-item .notif-meta { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 13px; color: #6c757d; }
-        .notification-item .notif-meta i { margin-right: 4px; font-size: 13px; }
-        .notification-item .notif-meta .meta-separator { opacity: 0.3; }
-        .notification-item .notif-badges { display: flex; gap: 6px; flex-wrap: wrap; flex-shrink: 0; }
+        .notification-item.unread {
+            background: #f8faf8;
+            border-left-color: #2e7d32;
+        }
+
+        .notification-item.urgent {
+            border-left-color: #d32f2f;
+        }
+
+        .notification-item.high {
+            border-left-color: #f57c00;
+        }
+
+        .notification-item .notif-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+            gap: 12px;
+        }
+
+        .notification-item .notif-left {
+            display: flex;
+            align-items: flex-start;
+            gap: 16px;
+            flex: 1;
+        }
+
+        .notification-item .notif-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            font-size: 20px;
+            color: white;
+        }
+
+        .notification-item .notif-content {
+            flex: 1;
+        }
+
+        .notification-item .notif-title {
+            font-size: 17px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 4px;
+        }
+
+        .notification-item .notif-message {
+            font-size: 15px;
+            color: #4a4a4a;
+            line-height: 1.6;
+            margin-bottom: 12px;
+        }
+
+        .notification-item .notif-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 16px;
+            align-items: center;
+            font-size: 13px;
+            color: #6c757d;
+        }
+
+        .notification-item .notif-meta i {
+            margin-right: 4px;
+            font-size: 13px;
+        }
+
+        .notification-item .notif-meta .meta-separator {
+            opacity: 0.3;
+        }
+
+        .notification-item .notif-badges {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            flex-shrink: 0;
+        }
 
         .notification-item .badge {
             font-size: 10px;
@@ -350,35 +671,174 @@ function getTypeLabel($type) {
             gap: 4px;
         }
 
-        .badge.badge-new { background: #c8e6c9; color: #2e7d32; }
-        .badge.badge-read { background: #e8e8e8; color: #6c757d; }
-        .badge.badge-urgent { background: #ffcdd2; color: #d32f2f; }
-        .badge.badge-high { background: #ffe0b2; color: #f57c00; }
-        .badge.badge-medium { background: #bbdefb; color: #1976d2; }
-        .badge.badge-low { background: #e8e8e8; color: #6c757d; }
+        .badge.badge-new {
+            background: #c8e6c9;
+            color: #2e7d32;
+        }
 
-        .notification-item .notif-actions { display: flex; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #f0f0f0; }
-        .notification-item .notif-actions button { background: none; border: none; font-size: 13px; font-family: 'Inter', sans-serif; cursor: pointer; padding: 6px 14px; border-radius: 8px; transition: all 0.3s ease; font-weight: 500; }
-        .notification-item .notif-actions .btn-mark-read { color: #2e7d32; background: rgba(46, 125, 50, 0.08); }
-        .notification-item .notif-actions .btn-mark-read:hover { background: #2e7d32; color: white; }
+        .badge.badge-read {
+            background: #e8e8e8;
+            color: #6c757d;
+        }
 
-        .empty-state { text-align: center; padding: 80px 20px; background: white; border-radius: 16px; border: 1px solid rgba(0, 0, 0, 0.04); }
-        .empty-state i { font-size: 72px; color: #e0e0e0; margin-bottom: 20px; display: block; }
-        .empty-state h3 { font-size: 22px; font-weight: 700; color: #1a1a1a; margin-bottom: 8px; }
-        .empty-state p { font-size: 16px; color: #6c757d; max-width: 400px; margin: 0 auto; }
+        .badge.badge-urgent {
+            background: #ffcdd2;
+            color: #d32f2f;
+        }
 
-        .pagination { display: flex; justify-content: center; gap: 6px; margin-top: 30px; flex-wrap: wrap; }
-        .pagination a, .pagination span { padding: 10px 18px; border-radius: 10px; border: 2px solid #e8e8e8; text-decoration: none; color: #1a1a1a; transition: all 0.3s ease; font-weight: 500; font-size: 14px; font-family: 'Inter', sans-serif; min-width: 44px; text-align: center; }
-        .pagination a:hover { border-color: #2e7d32; background: #e8f5e9; }
-        .pagination .active { background: #2e7d32; color: white; border-color: #2e7d32; }
-        .pagination .disabled { opacity: 0.4; cursor: not-allowed; }
-        .pagination .pagination-info { display: flex; align-items: center; font-size: 13px; color: #6c757d; padding: 0 12px; }
+        .badge.badge-high {
+            background: #ffe0b2;
+            color: #f57c00;
+        }
 
-        .toast { position: fixed; bottom: 30px; right: 30px; background: #1a1a1a; color: white; padding: 16px 24px; border-radius: 12px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2); transform: translateY(100px); opacity: 0; transition: all 0.4s ease; z-index: 2000; max-width: 400px; }
-        .toast.show { transform: translateY(0); opacity: 1; }
-        .toast-success { background: #2e7d32; }
-        .toast-error { background: #d32f2f; }
-        .toast i { margin-right: 10px; }
+        .badge.badge-medium {
+            background: #bbdefb;
+            color: #1976d2;
+        }
+
+        .badge.badge-low {
+            background: #e8e8e8;
+            color: #6c757d;
+        }
+
+        .notification-item .notif-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            padding-top: 12px;
+            border-top: 1px solid #f0f0f0;
+        }
+
+        .notification-item .notif-actions button {
+            background: none;
+            border: none;
+            font-size: 13px;
+            font-family: 'Inter', sans-serif;
+            cursor: pointer;
+            padding: 6px 14px;
+            border-radius: 8px;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .notification-item .notif-actions .btn-mark-read {
+            color: #2e7d32;
+            background: rgba(46, 125, 50, 0.08);
+        }
+
+        .notification-item .notif-actions .btn-mark-read:hover {
+            background: #2e7d32;
+            color: white;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 80px 20px;
+            background: white;
+            border-radius: 16px;
+            border: 1px solid rgba(0, 0, 0, 0.04);
+        }
+
+        .empty-state i {
+            font-size: 72px;
+            color: #e0e0e0;
+            margin-bottom: 20px;
+            display: block;
+        }
+
+        .empty-state h3 {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1a1a1a;
+            margin-bottom: 8px;
+        }
+
+        .empty-state p {
+            font-size: 16px;
+            color: #6c757d;
+            max-width: 400px;
+            margin: 0 auto;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            gap: 6px;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        .pagination a,
+        .pagination span {
+            padding: 10px 18px;
+            border-radius: 10px;
+            border: 2px solid #e8e8e8;
+            text-decoration: none;
+            color: #1a1a1a;
+            transition: all 0.3s ease;
+            font-weight: 500;
+            font-size: 14px;
+            font-family: 'Inter', sans-serif;
+            min-width: 44px;
+            text-align: center;
+        }
+
+        .pagination a:hover {
+            border-color: #2e7d32;
+            background: #e8f5e9;
+        }
+
+        .pagination .active {
+            background: #2e7d32;
+            color: white;
+            border-color: #2e7d32;
+        }
+
+        .pagination .disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        .pagination .pagination-info {
+            display: flex;
+            align-items: center;
+            font-size: 13px;
+            color: #6c757d;
+            padding: 0 12px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #1a1a1a;
+            color: white;
+            padding: 16px 24px;
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.4s ease;
+            z-index: 2000;
+            max-width: 400px;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast-success {
+            background: #2e7d32;
+        }
+
+        .toast-error {
+            background: #d32f2f;
+        }
+
+        .toast i {
+            margin-right: 10px;
+        }
 
         @media (max-width: 768px) {
             .navbar { padding: 0 20px; height: 70px; }
@@ -552,6 +1012,7 @@ function getTypeLabel($type) {
                 </div>
             <?php else: ?>
                 <?php foreach ($notifications as $notification): ?>
+                    <!-- FIXED: Removed the extra ']' after unread -->
                     <div class="notification-item 
                                 <?php echo isset($notification['is_read']) && $notification['is_read'] ? 'read' : 'unread'; ?> 
                                 <?php echo isset($notification['priority']) ? $notification['priority'] : ''; ?>"
@@ -572,7 +1033,7 @@ function getTypeLabel($type) {
                                     <div class="notif-meta">
                                         <span>
                                             <i class="far fa-clock"></i>
-                                            <?php echo formatDate(isset($notification['sent_at']) ? $notification['sent_at'] : (isset($notification['created_at']) ? $notification['created_at'] : ''), 'F d, Y h:i A'); ?>
+                                            <?php echo formatDate(isset($notification['sent_at']) ? $notification['sent_at'] : (isset($notification['created_at']) ? $notification['created_at'] : '')); ?>
                                         </span>
                                         <span class="meta-separator">•</span>
                                         <span>

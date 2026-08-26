@@ -3,16 +3,14 @@
 // USER DASHBOARD - COMPLETE FIXED VERSION
 // =============================================
 
-// Enable error reporting for debugging
 error_reporting(E_ALL);
-ini_set('display_errors', 0); // Turn off display errors in production
+ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
 
 // =============================================
-// AUTHENTICATION CHECK - FIXED
+// AUTHENTICATION CHECK
 // =============================================
-// Check if user is logged in
 if (!isset($_SESSION['user_id']) || !$_SESSION['user_id']) {
     header('Location: index.php');
     exit;
@@ -28,7 +26,6 @@ $user = $db->fetch(
 );
 
 if (!$user) {
-    // User doesn't exist or is inactive - clear session
     $_SESSION = array();
     if (isset($_COOKIE[session_name()])) {
         setcookie(session_name(), '', time() - 86400, '/');
@@ -39,14 +36,13 @@ if (!$user) {
 }
 
 // =============================================
-// GET USER'S AREA NAME WITH ERROR HANDLING
+// GET USER'S AREA NAME
 // =============================================
 $areaResult = $db->fetch(
     "SELECT area_id, area_name FROM areas WHERE area_id = ?",
     [$user['area_id']]
 );
 
-// Safe area data with defaults
 $area = array(
     'area_id' => isset($user['area_id']) ? $user['area_id'] : null,
     'area_name' => 'Not set'
@@ -58,7 +54,7 @@ if ($areaResult && is_array($areaResult)) {
 }
 
 // =============================================
-// GET UNREAD NOTIFICATION COUNT WITH ERROR HANDLING
+// GET UNREAD NOTIFICATION COUNT
 // =============================================
 $unreadResult = $db->fetch(
     "SELECT COUNT(DISTINCT n.notification_id) as count
@@ -75,7 +71,7 @@ $unreadResult = $db->fetch(
 $unreadCount = ($unreadResult && isset($unreadResult['count'])) ? (int)$unreadResult['count'] : 0;
 
 // =============================================
-// GET RECENT NOTIFICATIONS WITH ERROR HANDLING
+// GET RECENT NOTIFICATIONS
 // =============================================
 $recentNotifications = $db->fetchAll(
     "SELECT n.*, 
@@ -99,13 +95,12 @@ $recentNotifications = $db->fetchAll(
     [$userId, $user['area_id']]
 );
 
-// Ensure it's always an array
 if (!is_array($recentNotifications)) {
     $recentNotifications = array();
 }
 
 // =============================================
-// GET REPORT COUNT WITH ERROR HANDLING
+// GET REPORT COUNT
 // =============================================
 $reportResult = $db->fetch(
     "SELECT COUNT(*) as count FROM user_reports WHERE user_id = ?",
@@ -114,7 +109,7 @@ $reportResult = $db->fetch(
 $reportCount = ($reportResult && isset($reportResult['count'])) ? (int)$reportResult['count'] : 0;
 
 // =============================================
-// GET SCHEDULE COUNT WITH ERROR HANDLING
+// GET SCHEDULE COUNT
 // =============================================
 $scheduleResult = $db->fetch(
     "SELECT COUNT(*) as count FROM collection_schedule WHERE area_id = ? AND is_active = 1",
@@ -123,9 +118,9 @@ $scheduleResult = $db->fetch(
 $scheduleCount = ($scheduleResult && isset($scheduleResult['count'])) ? (int)$scheduleResult['count'] : 0;
 
 // =============================================
-// GET TODAY'S SCHEDULE WITH ERROR HANDLING
+// GET TODAY'S SCHEDULE
 // =============================================
-$today = (int)date('w'); // 0=Sunday, 1=Monday, etc.
+$today = (int)date('w');
 $todaySchedule = $db->fetchAll(
     "SELECT * FROM collection_schedule 
      WHERE area_id = ? AND day_of_week = ? AND is_active = 1
@@ -133,13 +128,12 @@ $todaySchedule = $db->fetchAll(
     [$user['area_id'], $today]
 );
 
-// Ensure it's always an array
 if (!is_array($todaySchedule)) {
     $todaySchedule = array();
 }
 
 // =============================================
-// GET UPCOMING SCHEDULE WITH ERROR HANDLING
+// GET UPCOMING SCHEDULE
 // =============================================
 $upcomingSchedule = $db->fetchAll(
     "SELECT * FROM collection_schedule 
@@ -149,7 +143,6 @@ $upcomingSchedule = $db->fetchAll(
     [$user['area_id']]
 );
 
-// Ensure it's always an array
 if (!is_array($upcomingSchedule)) {
     $upcomingSchedule = array();
 }
@@ -255,7 +248,6 @@ function safeSubstr($string, $length = 120) {
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
-        /* Dashboard styles - same as before */
         * { margin: 0; padding: 0; box-sizing: border-box; }
         body {
             font-family: 'Inter', sans-serif;
@@ -304,8 +296,25 @@ function safeSubstr($string, $length = 120) {
         .dropdown-menu a:hover { background: #f8faf8; color: #2e7d32; }
         .dropdown-menu a i { width: 20px; text-align: center; }
         .dropdown-menu hr { border: none; border-top: 1px solid #e8e8e8; margin: 4px 0; }
-        .dropdown-menu .logout-link { color: #d32f2f; cursor: pointer; }
-        .dropdown-menu .logout-link:hover { background: #ffebee; color: #d32f2f; }
+        
+        /* =============================================
+           LOGOUT BUTTON STYLES
+           ============================================= */
+        .dropdown-menu .logout-link {
+            color: #d32f2f;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .dropdown-menu .logout-link:hover {
+            background: #ffebee;
+            color: #b71c1c;
+        }
+        .dropdown-menu .logout-link i {
+            color: #d32f2f;
+        }
+        .dropdown-menu .logout-link:hover i {
+            color: #b71c1c;
+        }
 
         .dashboard-container { max-width: 1280px; margin: 0 auto; padding: 24px 20px 40px; }
 
@@ -488,39 +497,21 @@ function safeSubstr($string, $length = 120) {
 </head>
 <body>
 
-    <!-- =============================================
-    NAVIGATION
-    ============================================= -->
     <nav class="navbar">
         <div class="navbar-container">
             <a href="dashboard.php" class="navbar-brand">
-                <div class="brand-icon">
-                    <i class="fas fa-trash-alt"></i>
-                </div>
+                <div class="brand-icon"><i class="fas fa-trash-alt"></i></div>
                 <span class="brand-text">Waste<span>Alert</span></span>
             </a>
-
             <div class="navbar-menu">
-                <a href="dashboard.php" class="active">
-                    <i class="fas fa-home"></i>
-                    <span>Dashboard</span>
-                </a>
-                <a href="notifications.php">
-                    <i class="fas fa-bell"></i>
-                    <span>Alerts</span>
+                <a href="dashboard.php" class="active"><i class="fas fa-home"></i><span>Dashboard</span></a>
+                <a href="notifications.php"><i class="fas fa-bell"></i><span>Alerts</span>
                     <?php if ($unreadCount > 0): ?>
                         <span class="badge"><?php echo $unreadCount; ?></span>
                     <?php endif; ?>
                 </a>
-                <a href="schedule.php">
-                    <i class="fas fa-calendar-alt"></i>
-                    <span>Schedule</span>
-                </a>
-                <a href="report.php">
-                    <i class="fas fa-flag"></i>
-                    <span>Report</span>
-                </a>
-
+                <a href="schedule.php"><i class="fas fa-calendar-alt"></i><span>Schedule</span></a>
+                <a href="report.php"><i class="fas fa-flag"></i><span>Report</span></a>
                 <div class="dropdown">
                     <button class="dropdown-toggle">
                         <div class="avatar"><?php echo strtoupper(substr($user['full_name'], 0, 1)); ?></div>
@@ -528,15 +519,9 @@ function safeSubstr($string, $length = 120) {
                         <i class="fas fa-chevron-down" style="font-size: 12px; opacity: 0.6;"></i>
                     </button>
                     <div class="dropdown-menu">
-                        <a href="profile.php">
-                            <i class="fas fa-user"></i> My Profile
-                        </a>
-                        <a href="settings.php">
-                            <i class="fas fa-cog"></i> Settings
-                        </a>
-                        <a href="recycling-tips.php">
-                            <i class="fas fa-recycle"></i> Recycling Tips
-                        </a>
+                        <a href="profile.php"><i class="fas fa-user"></i> My Profile</a>
+                        <a href="settings.php"><i class="fas fa-cog"></i> Settings</a>
+                        <a href="recycling-tips.php"><i class="fas fa-recycle"></i> Recycling Tips</a>
                         <hr>
                         <a href="#" class="logout-link" id="logoutBtn">
                             <i class="fas fa-sign-out-alt"></i> Logout
@@ -547,21 +532,13 @@ function safeSubstr($string, $length = 120) {
         </div>
     </nav>
 
-    <!-- =============================================
-    DASHBOARD CONTENT
-    ============================================= -->
     <div class="dashboard-container">
 
         <!-- Welcome Section -->
         <div class="welcome-section">
             <div class="welcome-content">
-                <div class="greeting">
-                    <i class="fas fa-sun" style="margin-right: 6px;"></i>
-                    <?php echo getGreeting(); ?>
-                </div>
-                <h1>
-                    <?php echo htmlspecialchars(explode(' ', $user['full_name'])[0]); ?> 👋
-                </h1>
+                <div class="greeting"><i class="fas fa-sun" style="margin-right: 6px;"></i> <?php echo getGreeting(); ?></div>
+                <h1><?php echo htmlspecialchars(explode(' ', $user['full_name'])[0]); ?> 👋</h1>
                 <p>Stay updated with waste management in your area</p>
                 <div class="area-badge">
                     <i class="fas fa-map-marker-alt"></i>
@@ -573,68 +550,45 @@ function safeSubstr($string, $length = 120) {
         <!-- Stats Grid -->
         <div class="stats-grid">
             <div class="stat-card">
-                <div class="stat-icon green">
-                    <i class="fas fa-bell"></i>
-                </div>
+                <div class="stat-icon green"><i class="fas fa-bell"></i></div>
                 <div class="stat-info">
                     <div class="stat-number"><?php echo $unreadCount; ?></div>
                     <div class="stat-label">Unread Notifications</div>
                 </div>
             </div>
-
             <div class="stat-card">
-                <div class="stat-icon blue">
-                    <i class="fas fa-flag"></i>
-                </div>
+                <div class="stat-icon blue"><i class="fas fa-flag"></i></div>
                 <div class="stat-info">
                     <div class="stat-number"><?php echo $reportCount; ?></div>
                     <div class="stat-label">Reports Submitted</div>
                 </div>
             </div>
-
             <div class="stat-card">
-                <div class="stat-icon orange">
-                    <i class="fas fa-calendar-alt"></i>
-                </div>
+                <div class="stat-icon orange"><i class="fas fa-calendar-alt"></i></div>
                 <div class="stat-info">
                     <div class="stat-number"><?php echo $scheduleCount; ?></div>
                     <div class="stat-label">Collection Days</div>
                 </div>
             </div>
-
             <div class="stat-card">
                 <div class="stat-icon purple">
                     <i class="fas <?php echo $unreadCount > 0 ? 'fa-exclamation-circle' : 'fa-check-circle'; ?>"></i>
                 </div>
                 <div class="stat-info">
-                    <div class="stat-number">
-                        <?php echo $unreadCount > 0 ? 'Action' : 'All Clear'; ?>
-                    </div>
-                    <div class="stat-label">
-                        <?php echo $unreadCount > 0 ? $unreadCount . ' updates waiting' : 'No pending alerts'; ?>
-                    </div>
+                    <div class="stat-number"><?php echo $unreadCount > 0 ? 'Action' : 'All Clear'; ?></div>
+                    <div class="stat-label"><?php echo $unreadCount > 0 ? $unreadCount . ' updates waiting' : 'No pending alerts'; ?></div>
                 </div>
             </div>
         </div>
 
         <!-- Main Content Grid -->
         <div class="content-grid">
-
-            <!-- Left Column -->
             <div>
-
-                <!-- Recent Notifications -->
                 <div class="card">
                     <div class="card-header">
-                        <h3>
-                            <i class="fas fa-bell"></i>
-                            Recent Updates
-                        </h3>
-                        <a href="notifications.php" class="view-all">
-                            View All <i class="fas fa-arrow-right"></i>
-                        </a>
+                        <h3><i class="fas fa-bell"></i> Recent Updates</h3>
+                        <a href="notifications.php" class="view-all">View All <i class="fas fa-arrow-right"></i></a>
                     </div>
-
                     <?php if (empty($recentNotifications)): ?>
                         <div class="empty-state">
                             <i class="fas fa-inbox"></i>
@@ -643,9 +597,8 @@ function safeSubstr($string, $length = 120) {
                         </div>
                     <?php else: ?>
                         <?php foreach ($recentNotifications as $notification): ?>
-                            <div class="notification-item 
-                                        <?php echo isset($notification['is_read']) && $notification['is_read'] ? 'read' : 'unread'; ?> 
-                                        <?php echo isset($notification['priority']) ? $notification['priority'] : ''; ?>">
+                            <!-- FIXED: Removed the extra ']' after unread -->
+                            <div class="notification-item <?php echo isset($notification['is_read']) && $notification['is_read'] ? 'read' : 'unread'; ?> <?php echo isset($notification['priority']) ? $notification['priority'] : ''; ?>">
                                 <div class="notif-header">
                                     <div class="notif-title">
                                         <i class="fas <?php echo getNotificationIcon(isset($notification['type']) ? $notification['type'] : ''); ?>"></i>
@@ -653,10 +606,7 @@ function safeSubstr($string, $length = 120) {
                                     </div>
                                     <div class="notif-badges">
                                         <?php if (!isset($notification['is_read']) || !$notification['is_read']): ?>
-                                            <span class="badge badge-new">
-                                                <i class="fas fa-circle" style="font-size: 6px; margin-right: 4px;"></i>
-                                                New
-                                            </span>
+                                            <span class="badge badge-new"><i class="fas fa-circle" style="font-size: 6px; margin-right: 4px;"></i> New</span>
                                         <?php endif; ?>
                                         <?php echo getPriorityBadge(isset($notification['priority']) ? $notification['priority'] : ''); ?>
                                     </div>
@@ -665,19 +615,10 @@ function safeSubstr($string, $length = 120) {
                                     <?php echo safeSubstr(isset($notification['message']) ? $notification['message'] : '', 120); ?>
                                 </div>
                                 <div class="notif-meta">
-                                    <span>
-                                        <i class="far fa-clock"></i>
-                                        <?php echo formatDate(isset($notification['sent_at']) ? $notification['sent_at'] : (isset($notification['created_at']) ? $notification['created_at'] : '')); ?>
-                                    </span>
-                                    <span>
-                                        <i class="fas fa-tag"></i>
-                                        <?php echo ucfirst(str_replace('_', ' ', isset($notification['type']) ? $notification['type'] : '')); ?>
-                                    </span>
+                                    <span><i class="far fa-clock"></i> <?php echo formatDate(isset($notification['sent_at']) ? $notification['sent_at'] : (isset($notification['created_at']) ? $notification['created_at'] : '')); ?></span>
+                                    <span><i class="fas fa-tag"></i> <?php echo ucfirst(str_replace('_', ' ', isset($notification['type']) ? $notification['type'] : '')); ?></span>
                                     <?php if (isset($notification['priority']) && $notification['priority'] === 'urgent'): ?>
-                                        <span style="color: #d32f2f;">
-                                            <i class="fas fa-exclamation-circle"></i>
-                                            Action Required
-                                        </span>
+                                        <span style="color: #d32f2f;"><i class="fas fa-exclamation-circle"></i> Action Required</span>
                                     <?php endif; ?>
                                 </div>
                             </div>
@@ -685,18 +626,11 @@ function safeSubstr($string, $length = 120) {
                     <?php endif; ?>
                 </div>
 
-                <!-- Upcoming Schedule -->
                 <div class="card">
                     <div class="card-header">
-                        <h3>
-                            <i class="fas fa-calendar-alt"></i>
-                            Upcoming Schedule
-                        </h3>
-                        <a href="schedule.php" class="view-all">
-                            Full Schedule <i class="fas fa-arrow-right"></i>
-                        </a>
+                        <h3><i class="fas fa-calendar-alt"></i> Upcoming Schedule</h3>
+                        <a href="schedule.php" class="view-all">Full Schedule <i class="fas fa-arrow-right"></i></a>
                     </div>
-
                     <?php if (empty($upcomingSchedule)): ?>
                         <div class="empty-state">
                             <i class="fas fa-calendar-times"></i>
@@ -721,9 +655,7 @@ function safeSubstr($string, $length = 120) {
                                     <div class="schedule-title">
                                         <?php echo getWasteTypeLabel(isset($schedule['waste_type']) ? $schedule['waste_type'] : ''); ?>
                                         <?php if ($isToday): ?>
-                                            <span style="color: #2e7d32; font-size: 12px; font-weight: 600;">
-                                                <i class="fas fa-clock"></i> Today
-                                            </span>
+                                            <span style="color: #2e7d32; font-size: 12px; font-weight: 600;"><i class="fas fa-clock"></i> Today</span>
                                         <?php endif; ?>
                                     </div>
                                     <div class="schedule-time">
@@ -742,19 +674,11 @@ function safeSubstr($string, $length = 120) {
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
-
             </div>
 
-            <!-- Right Column -->
             <div>
-
-                <!-- Today's Schedule -->
                 <div class="sidebar-card">
-                    <div class="card-title">
-                        <i class="fas fa-calendar-day"></i>
-                        Today's Schedule
-                    </div>
-
+                    <div class="card-title"><i class="fas fa-calendar-day"></i> Today's Schedule</div>
                     <?php if (empty($todaySchedule)): ?>
                         <div class="empty-state" style="padding: 20px;">
                             <i class="fas fa-calendar-times" style="font-size: 32px;"></i>
@@ -769,99 +693,48 @@ function safeSubstr($string, $length = 120) {
                                     <span class="day-name">Today</span>
                                 </div>
                                 <div class="schedule-info">
-                                    <div class="schedule-title">
-                                        <?php echo getWasteTypeLabel(isset($schedule['waste_type']) ? $schedule['waste_type'] : ''); ?>
-                                    </div>
-                                    <div class="schedule-time">
-                                        <i class="far fa-clock"></i>
-                                        <?php echo isset($schedule['collection_time']) ? date('h:i A', strtotime($schedule['collection_time'])) : 'N/A'; ?>
-                                    </div>
+                                    <div class="schedule-title"><?php echo getWasteTypeLabel(isset($schedule['waste_type']) ? $schedule['waste_type'] : ''); ?></div>
+                                    <div class="schedule-time"><i class="far fa-clock"></i> <?php echo isset($schedule['collection_time']) ? date('h:i A', strtotime($schedule['collection_time'])) : 'N/A'; ?></div>
                                 </div>
-                                <span class="schedule-status status-today">
-                                    <i class="fas fa-check-circle"></i> Today
-                                </span>
+                                <span class="schedule-status status-today"><i class="fas fa-check-circle"></i> Today</span>
                             </div>
                         <?php endforeach; ?>
                     <?php endif; ?>
                 </div>
 
-                <!-- Quick Actions -->
                 <div class="sidebar-card">
-                    <div class="card-title">
-                        <i class="fas fa-bolt"></i>
-                        Quick Actions
-                    </div>
+                    <div class="card-title"><i class="fas fa-bolt"></i> Quick Actions</div>
                     <div class="quick-actions">
-                        <a href="report.php" class="quick-action-btn">
-                            <i class="fas fa-flag"></i>
-                            <span>Report Issue</span>
-                        </a>
-                        <a href="notifications.php" class="quick-action-btn">
-                            <i class="fas fa-bell"></i>
-                            <span>View Alerts</span>
-                        </a>
-                        <a href="schedule.php" class="quick-action-btn">
-                            <i class="fas fa-calendar"></i>
-                            <span>Schedule</span>
-                        </a>
-                        <a href="profile.php" class="quick-action-btn">
-                            <i class="fas fa-user"></i>
-                            <span>Profile</span>
-                        </a>
-                        <a href="recycling-tips.php" class="quick-action-btn">
-                            <i class="fas fa-recycle"></i>
-                            <span>Recycling Tips</span>
-                        </a>
-                        <a href="#" class="quick-action-btn" onclick="alert('Emergency contacts coming soon!')">
-                            <i class="fas fa-phone"></i>
-                            <span>Emergency</span>
-                        </a>
+                        <a href="report.php" class="quick-action-btn"><i class="fas fa-flag"></i><span>Report Issue</span></a>
+                        <a href="notifications.php" class="quick-action-btn"><i class="fas fa-bell"></i><span>View Alerts</span></a>
+                        <a href="schedule.php" class="quick-action-btn"><i class="fas fa-calendar"></i><span>Schedule</span></a>
+                        <a href="profile.php" class="quick-action-btn"><i class="fas fa-user"></i><span>Profile</span></a>
+                        <a href="recycling-tips.php" class="quick-action-btn"><i class="fas fa-recycle"></i><span>Recycling Tips</span></a>
+                        <a href="#" class="quick-action-btn" onclick="alert('Emergency contacts coming soon!')"><i class="fas fa-phone"></i><span>Emergency</span></a>
                     </div>
                 </div>
 
-                <!-- Recycling Tips -->
                 <div class="sidebar-card">
-                    <div class="card-title">
-                        <i class="fas fa-lightbulb"></i>
-                        Recycling Tips
+                    <div class="card-title"><i class="fas fa-lightbulb"></i> Recycling Tips</div>
+                    <div class="tip-item">
+                        <div class="tip-icon"><i class="fas fa-trash"></i></div>
+                        <div class="tip-content"><div class="tip-title">Separate Your Waste</div><div class="tip-desc">Separate recyclables from general waste for easier processing</div></div>
                     </div>
                     <div class="tip-item">
-                        <div class="tip-icon">
-                            <i class="fas fa-trash"></i>
-                        </div>
-                        <div class="tip-content">
-                            <div class="tip-title">Separate Your Waste</div>
-                            <div class="tip-desc">Separate recyclables from general waste for easier processing</div>
-                        </div>
+                        <div class="tip-icon"><i class="fas fa-recycle"></i></div>
+                        <div class="tip-content"><div class="tip-title">Reduce Plastic Use</div><div class="tip-desc">Carry reusable bags and containers to reduce plastic waste</div></div>
                     </div>
                     <div class="tip-item">
-                        <div class="tip-icon">
-                            <i class="fas fa-recycle"></i>
-                        </div>
-                        <div class="tip-content">
-                            <div class="tip-title">Reduce Plastic Use</div>
-                            <div class="tip-desc">Carry reusable bags and containers to reduce plastic waste</div>
-                        </div>
-                    </div>
-                    <div class="tip-item">
-                        <div class="tip-icon">
-                            <i class="fas fa-leaf"></i>
-                        </div>
-                        <div class="tip-content">
-                            <div class="tip-title">Compost Organic Waste</div>
-                            <div class="tip-desc">Turn your kitchen waste into nutrient-rich compost for gardening</div>
-                        </div>
+                        <div class="tip-icon"><i class="fas fa-leaf"></i></div>
+                        <div class="tip-content"><div class="tip-title">Compost Organic Waste</div><div class="tip-desc">Turn your kitchen waste into nutrient-rich compost for gardening</div></div>
                     </div>
                 </div>
-
             </div>
-
         </div>
-
     </div>
 
     <!-- =============================================
-    LOGOUT SCRIPT
+    LOGOUT SCRIPT - Redirects to Landing Page
     ============================================= -->
     <script>
         // =============================================
@@ -872,7 +745,7 @@ function safeSubstr($string, $length = 120) {
             
             // Show confirmation dialog
             if (confirm('Are you sure you want to logout?')) {
-                // Redirect to logout handler
+                // Redirect to logout handler which redirects to landing page
                 window.location.href = '../api/logout.php';
             }
         });
@@ -904,9 +777,6 @@ function safeSubstr($string, $length = 120) {
             location.reload();
         }, 60000);
 
-        // =============================================
-        // CONSOLE LOGGING FOR DEBUGGING
-        // =============================================
         console.log('🔄 Dashboard loaded successfully');
         console.log('👤 User:', '<?php echo htmlspecialchars($user['full_name']); ?>');
         console.log('📍 Area:', '<?php echo htmlspecialchars($area['area_name'] ?? 'Not set'); ?>');

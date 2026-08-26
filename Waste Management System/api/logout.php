@@ -1,12 +1,12 @@
 <?php
 // =============================================
-// LOGOUT HANDLER - COMPLETE REWRITE
+// LOGOUT HANDLER - COMPLETE FIX
 // =============================================
 
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', 0);
 
-// Start session
+// Start session if not already started
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -22,16 +22,9 @@ if (isset($_COOKIE[session_name()])) {
 // Destroy the session
 session_destroy();
 
-// Determine where to redirect
-$redirectUrl = '../public/index.php';
-
-// Check if the request came from admin area
-if (isset($_SERVER['HTTP_REFERER'])) {
-    $referer = $_SERVER['HTTP_REFERER'];
-    if (strpos($referer, '/admin/') !== false || strpos($referer, 'admin') !== false) {
-        $redirectUrl = '../admin/login.php?success=' . urlencode('You have been logged out successfully.');
-    }
-}
+// =============================================
+// REDIRECT TO LANDING PAGE (public/index.php)
+// =============================================
 
 // Check if it's an AJAX request
 if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && 
@@ -40,12 +33,12 @@ if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) &&
     echo json_encode([
         'status' => 'success',
         'message' => 'Logged out successfully',
-        'redirect' => $redirectUrl
+        'redirect' => '../public/index.php'
     ]);
     exit;
 }
 
-// Redirect to appropriate page
-header('Location: ' . $redirectUrl);
+// Redirect to landing page
+header('Location: ../public/index.php');
 exit;
 ?>

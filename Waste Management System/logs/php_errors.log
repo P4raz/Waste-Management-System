@@ -4051,3 +4051,683 @@ Stack trace:
 [25-Aug-2026 08:26:56 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
 [25-Aug-2026 08:26:56 Africa/Lusaka] Using existing database: waste-management-lusaka
 [25-Aug-2026 08:26:56 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[25-Aug-2026 08:34:06 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[25-Aug-2026 08:34:06 Africa/Lusaka] Using existing database: waste-management-lusaka
+[25-Aug-2026 08:34:06 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[25-Aug-2026 08:34:21 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[25-Aug-2026 08:34:21 Africa/Lusaka] Using existing database: waste-management-lusaka
+[25-Aug-2026 08:34:21 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[26-Aug-2026 04:09:26 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[26-Aug-2026 04:09:31 Africa/Lusaka] Using existing database: waste-management-lusaka
+[26-Aug-2026 04:09:32 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[26-Aug-2026 05:28:32 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[26-Aug-2026 05:28:33 Africa/Lusaka] Using existing database: waste-management-lusaka
+[26-Aug-2026 05:28:33 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 03:42:14 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 03:42:15 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 03:42:15 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 03:43:06 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 03:43:06 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 03:43:06 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 03:44:13 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 03:44:13 Africa/Lusaka] === Auth API Called ===
+[27-Aug-2026 03:44:13 Africa/Lusaka] Action: register
+[27-Aug-2026 03:44:13 Africa/Lusaka] Input: Array
+(
+    [csrf_token] => 4345455c4b3f0c5597acc30ed3f9b3b9c8fd00fde40f5fb570f461aa61a6d451
+    [full_name] => Perazim Mutampuka
+    [email] => mutampukaperazim569@gmail.com
+    [phone_number] => 0978946096
+    [area_id] => 9
+    [password] => Perazim@21
+    [password_confirmation] => Perazim@21
+)
+
+[27-Aug-2026 03:44:13 Africa/Lusaka] === Starting Registration ===
+[27-Aug-2026 03:44:13 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 03:44:13 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 03:44:14 Africa/Lusaka] Insert SQL: INSERT INTO users (full_name, email, phone_number, password_hash, area_id, role, is_verified, is_active, verification_token) VALUES (:full_name, :email, :phone_number, :password_hash, :area_id, :role, :is_verified, :is_active, :verification_token)
+[27-Aug-2026 03:44:14 Africa/Lusaka] Insert Data: Array
+(
+    [full_name] => Perazim Mutampuka
+    [email] => mutampukaperazim569@gmail.com
+    [phone_number] => 0978946096
+    [password_hash] => $2y$12$gBZkYR0HG7CphTH6Jtp8WurwP5DS.B8iTDsGT3JbbzVFUBU6NUFKK
+    [area_id] => 9
+    [role] => user
+    [is_verified] => 1
+    [is_active] => 1
+    [verification_token] => ff2a5c0f54e6a80a28160b657f25dec9903b45271f89cf4cd6b80391c9e525d0
+)
+
+[27-Aug-2026 03:44:15 Africa/Lusaka] Insert successful. Last ID: 8
+[27-Aug-2026 03:44:18 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 03:54:38 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 03:56:11 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 03:56:11 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 03:56:11 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 03:56:49 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 03:56:49 Africa/Lusaka] Auth API called with action: register
+[27-Aug-2026 03:56:49 Africa/Lusaka] === Register Handler Called ===
+[27-Aug-2026 03:56:49 Africa/Lusaka] Register input: Array
+(
+    [csrf_token] => 4345455c4b3f0c5597acc30ed3f9b3b9c8fd00fde40f5fb570f461aa61a6d451
+    [full_name] => Perazim Mutampuka
+    [email] => mutampukaperazim569@gmail.com
+    [phone_number] => 0978946096
+    [area_id] => 9
+    [password] => Perazim@23
+    [password_confirmation] => Perazim@23
+)
+
+[27-Aug-2026 03:56:49 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 03:56:49 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 03:56:49 Africa/Lusaka] Insert SQL: INSERT INTO users (full_name, email, phone_number, password_hash, area_id, role, is_verified, is_active, verification_token) VALUES (:full_name, :email, :phone_number, :password_hash, :area_id, :role, :is_verified, :is_active, :verification_token)
+[27-Aug-2026 03:56:49 Africa/Lusaka] Insert Data: Array
+(
+    [full_name] => Perazim Mutampuka
+    [email] => mutampukaperazim569@gmail.com
+    [phone_number] => 0978946096
+    [password_hash] => $2y$12$4Sc3ZRTGAhOfAZdNprN6M.otbhP9yvN8ybf1VGclAzqwHOmpR.D8m
+    [area_id] => 9
+    [role] => user
+    [is_verified] => 1
+    [is_active] => 1
+    [verification_token] => d61cdba86f0a8b764c117a04f82e429de178d31bcbf9db578be3fe6e6bad60a2
+)
+
+[27-Aug-2026 03:56:50 Africa/Lusaka] Insert successful. Last ID: 9
+[27-Aug-2026 03:56:53 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:03:42 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:03:57 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:03:57 Africa/Lusaka] === Auth API Called ===
+[27-Aug-2026 04:03:57 Africa/Lusaka] Action: login
+[27-Aug-2026 04:03:57 Africa/Lusaka] Method: POST
+[27-Aug-2026 04:03:57 Africa/Lusaka] GET params: Array
+(
+    [action] => login
+)
+
+[27-Aug-2026 04:03:57 Africa/Lusaka] === Login Handler Called ===
+[27-Aug-2026 04:03:57 Africa/Lusaka] Login input: Array
+(
+    [email] => mutampukaperazim569@gmail.com
+    [password] => Perazim@23
+)
+
+[27-Aug-2026 04:03:57 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:03:57 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:03:57 Africa/Lusaka] Database connected. Looking for user: mutampukaperazim569@gmail.com
+[27-Aug-2026 04:03:57 Africa/Lusaka] SQL: SELECT * FROM users WHERE email = ? AND is_active = 1
+[27-Aug-2026 04:03:57 Africa/Lusaka] Params: mutampukaperazim569@gmail.com
+[27-Aug-2026 04:03:57 Africa/Lusaka] User found: mutampukaperazim569@gmail.com
+[27-Aug-2026 04:03:57 Africa/Lusaka] User ID: 9
+[27-Aug-2026 04:03:57 Africa/Lusaka] User Role: user
+[27-Aug-2026 04:03:57 Africa/Lusaka] User Active: 1
+[27-Aug-2026 04:03:57 Africa/Lusaka] User Verified: 1
+[27-Aug-2026 04:03:58 Africa/Lusaka] Password verified for: mutampukaperazim569@gmail.com
+[27-Aug-2026 04:03:58 Africa/Lusaka] Session created for user: 9
+[27-Aug-2026 04:03:58 Africa/Lusaka] Session data: Array
+(
+    [csrf_token] => 4345455c4b3f0c5597acc30ed3f9b3b9c8fd00fde40f5fb570f461aa61a6d451
+    [user_id] => 9
+    [user_email] => mutampukaperazim569@gmail.com
+    [user_role] => user
+    [user_name] => Perazim Mutampuka
+    [login_time] => 1787796238
+)
+
+[27-Aug-2026 04:03:58 Africa/Lusaka] Update error: SQLSTATE[HY093]: Invalid parameter number: parameter was not defined
+[27-Aug-2026 04:03:58 Africa/Lusaka] Insert SQL: INSERT INTO system_logs (user_id, action, entity_type, entity_id, details, ip_address, user_agent) VALUES (:user_id, :action, :entity_type, :entity_id, :details, :ip_address, :user_agent)
+[27-Aug-2026 04:03:58 Africa/Lusaka] Insert Data: Array
+(
+    [user_id] => 9
+    [action] => login
+    [entity_type] => user
+    [entity_id] => 9
+    [details] => 
+    [ip_address] => ::1
+    [user_agent] => Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0
+)
+
+[27-Aug-2026 04:03:58 Africa/Lusaka] Insert successful. Last ID: 10
+[27-Aug-2026 04:03:59 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:03:59 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:03:59 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:04:25 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:04:25 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:04:25 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:04:26 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:04:26 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:04:26 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:04:42 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:04:42 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:04:42 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:04:42 Africa/Lusaka] Insert SQL: INSERT INTO system_logs (user_id, action, entity_type, entity_id, details, ip_address, user_agent) VALUES (:user_id, :action, :entity_type, :entity_id, :details, :ip_address, :user_agent)
+[27-Aug-2026 04:04:42 Africa/Lusaka] Insert Data: Array
+(
+    [user_id] => 9
+    [action] => logout
+    [entity_type] => user
+    [entity_id] => 9
+    [details] => 
+    [ip_address] => ::1
+    [user_agent] => Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0
+)
+
+[27-Aug-2026 04:04:42 Africa/Lusaka] Insert successful. Last ID: 11
+[27-Aug-2026 04:04:42 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:04:42 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:04:42 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:05:04 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:05:04 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:05:04 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:05:08 Africa/Lusaka] Insert SQL: INSERT INTO users (full_name, email, phone_number, password_hash, area_id, notification_preferences, role, is_verified, is_active, created_at) VALUES (:full_name, :email, :phone_number, :password_hash, :area_id, :notification_preferences, :role, :is_verified, :is_active, :created_at)
+[27-Aug-2026 04:05:08 Africa/Lusaka] Insert Data: Array
+(
+    [full_name] => Perazim Mutampuka
+    [email] => perazimmutampuka1@gmail.com
+    [phone_number] => +260970000123
+    [password_hash] => $2y$12$kKatsMVv90QcuQE0HSSh3uMyG2bnlT8SfWccNkWqY7DKRn6vMD2Xu
+    [area_id] => 1
+    [notification_preferences] => {"sms":true,"email":true,"in_app":true}
+    [role] => super_admin
+    [is_verified] => 1
+    [is_active] => 1
+    [created_at] => 2026-08-27 04:05:08
+)
+
+[27-Aug-2026 04:05:08 Africa/Lusaka] Insert successful. Last ID: 10
+[27-Aug-2026 04:05:09 Africa/Lusaka] Update error: SQLSTATE[HY093]: Invalid parameter number: parameter was not defined
+[27-Aug-2026 04:05:09 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:05:09 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:05:09 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:05:18 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:05:18 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:05:18 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:05:52 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:05:52 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:05:52 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:05:52 Africa/Lusaka] Insert SQL: INSERT INTO notifications (title, message, type, priority, target_area_id, scheduled_for, status, created_by, is_active, created_at) VALUES (:title, :message, :type, :priority, :target_area_id, :scheduled_for, :status, :created_by, :is_active, :created_at)
+[27-Aug-2026 04:05:52 Africa/Lusaka] Insert Data: Array
+(
+    [title] => A
+    [message] => B
+    [type] => recycling_tip
+    [priority] => medium
+    [target_area_id] => 
+    [scheduled_for] => 2026-08-26T19:05
+    [status] => scheduled
+    [created_by] => 10
+    [is_active] => 1
+    [created_at] => 2026-08-27 04:05:52
+)
+
+[27-Aug-2026 04:05:52 Africa/Lusaka] Insert successful. Last ID: 5
+[27-Aug-2026 04:05:52 Africa/Lusaka] Insert SQL: INSERT INTO notification_delivery (notification_id, user_id, delivery_method, status, created_at) VALUES (:notification_id, :user_id, :delivery_method, :status, :created_at)
+[27-Aug-2026 04:05:52 Africa/Lusaka] Insert Data: Array
+(
+    [notification_id] => 5
+    [user_id] => 9
+    [delivery_method] => in_app
+    [status] => pending
+    [created_at] => 2026-08-27 04:05:52
+)
+
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert successful. Last ID: 25
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert SQL: INSERT INTO notification_delivery (notification_id, user_id, delivery_method, status, created_at) VALUES (:notification_id, :user_id, :delivery_method, :status, :created_at)
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert Data: Array
+(
+    [notification_id] => 5
+    [user_id] => 9
+    [delivery_method] => sms
+    [status] => pending
+    [created_at] => 2026-08-27 04:05:53
+)
+
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert successful. Last ID: 26
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert SQL: INSERT INTO notification_delivery (notification_id, user_id, delivery_method, status, created_at) VALUES (:notification_id, :user_id, :delivery_method, :status, :created_at)
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert Data: Array
+(
+    [notification_id] => 5
+    [user_id] => 9
+    [delivery_method] => email
+    [status] => pending
+    [created_at] => 2026-08-27 04:05:53
+)
+
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert successful. Last ID: 27
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert SQL: INSERT INTO notification_delivery (notification_id, user_id, delivery_method, status, created_at) VALUES (:notification_id, :user_id, :delivery_method, :status, :created_at)
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert Data: Array
+(
+    [notification_id] => 5
+    [user_id] => 10
+    [delivery_method] => in_app
+    [status] => pending
+    [created_at] => 2026-08-27 04:05:53
+)
+
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert successful. Last ID: 28
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert SQL: INSERT INTO notification_delivery (notification_id, user_id, delivery_method, status, created_at) VALUES (:notification_id, :user_id, :delivery_method, :status, :created_at)
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert Data: Array
+(
+    [notification_id] => 5
+    [user_id] => 10
+    [delivery_method] => sms
+    [status] => pending
+    [created_at] => 2026-08-27 04:05:53
+)
+
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert successful. Last ID: 29
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert SQL: INSERT INTO notification_delivery (notification_id, user_id, delivery_method, status, created_at) VALUES (:notification_id, :user_id, :delivery_method, :status, :created_at)
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert Data: Array
+(
+    [notification_id] => 5
+    [user_id] => 10
+    [delivery_method] => email
+    [status] => pending
+    [created_at] => 2026-08-27 04:05:53
+)
+
+[27-Aug-2026 04:05:53 Africa/Lusaka] Insert successful. Last ID: 30
+[27-Aug-2026 04:05:53 Africa/Lusaka] Update error: SQLSTATE[HY093]: Invalid parameter number: parameter was not defined
+[27-Aug-2026 04:06:00 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:06:00 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:06:00 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:06:00 Africa/Lusaka] Update error: SQLSTATE[HY093]: Invalid parameter number: parameter was not defined
+[27-Aug-2026 04:06:00 Africa/Lusaka] Update error: SQLSTATE[HY093]: Invalid parameter number: parameter was not defined
+[27-Aug-2026 04:06:00 Africa/Lusaka] Update error: SQLSTATE[HY093]: Invalid parameter number: parameter was not defined
+[27-Aug-2026 04:06:10 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:06:10 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:06:10 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:06:10 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:06:11 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:06:11 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:06:24 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:06:24 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:06:24 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:06:24 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:06:24 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:06:24 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:07:55 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:07:55 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:07:55 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:08:06 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:08:06 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:08:06 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:08:06 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:08:06 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:08:06 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:09:07 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:09:07 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:09:07 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:09:29 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:09:29 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:09:29 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:09:39 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:09:39 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:09:39 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:09:39 Africa/Lusaka] Query error: SQLSTATE[HY093]: Invalid parameter number
+[27-Aug-2026 04:09:39 Africa/Lusaka] SQL: SELECT COUNT(DISTINCT n.notification_id) as count
+             FROM notifications n
+             INNER JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+                 AND nd.user_id = :user_id
+                 AND nd.delivery_method = 'in_app'
+             WHERE n.is_active = 1 AND n.status = 'sent' AND (n.target_area_id IS NULL OR n.target_area_id = :area_id) AND nd.user_id = :user_id AND nd.delivery_method = 'in_app'
+[27-Aug-2026 04:09:39 Africa/Lusaka] Params: Array
+(
+    [user_id] => 10
+    [area_id] => 1
+)
+
+[27-Aug-2026 04:09:39 Africa/Lusaka] Query error: SQLSTATE[HY093]: Invalid parameter number
+[27-Aug-2026 04:09:39 Africa/Lusaka] SQL: SELECT n.*, 
+               nd.read_at,
+               nd.status as delivery_status,
+               CASE WHEN nd.read_at IS NOT NULL THEN 1 ELSE 0 END as is_read
+        FROM notifications n
+        INNER JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+            AND nd.user_id = :user_id
+            AND nd.delivery_method = 'in_app'
+        WHERE n.is_active = 1 AND n.status = 'sent' AND (n.target_area_id IS NULL OR n.target_area_id = :area_id) AND nd.user_id = :user_id AND nd.delivery_method = 'in_app'
+        ORDER BY 
+            CASE n.priority 
+                WHEN 'urgent' THEN 1 
+                WHEN 'high' THEN 2 
+                WHEN 'medium' THEN 3 
+                WHEN 'low' THEN 4 
+            END,
+            n.sent_at DESC
+        LIMIT :limit OFFSET :offset
+[27-Aug-2026 04:09:39 Africa/Lusaka] Params: Array
+(
+    [user_id] => 10
+    [area_id] => 1
+    [limit] => 20
+    [offset] => 0
+)
+
+[27-Aug-2026 04:09:43 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:09:43 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:09:43 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:09:45 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:09:45 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:09:45 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:09:45 Africa/Lusaka] Query error: SQLSTATE[HY093]: Invalid parameter number
+[27-Aug-2026 04:09:45 Africa/Lusaka] SQL: SELECT COUNT(DISTINCT n.notification_id) as count
+             FROM notifications n
+             INNER JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+                 AND nd.user_id = :user_id
+                 AND nd.delivery_method = 'in_app'
+             WHERE n.is_active = 1 AND n.status = 'sent' AND (n.target_area_id IS NULL OR n.target_area_id = :area_id) AND nd.user_id = :user_id AND nd.delivery_method = 'in_app'
+[27-Aug-2026 04:09:45 Africa/Lusaka] Params: Array
+(
+    [user_id] => 10
+    [area_id] => 1
+)
+
+[27-Aug-2026 04:09:45 Africa/Lusaka] Query error: SQLSTATE[HY093]: Invalid parameter number
+[27-Aug-2026 04:09:45 Africa/Lusaka] SQL: SELECT n.*, 
+               nd.read_at,
+               nd.status as delivery_status,
+               CASE WHEN nd.read_at IS NOT NULL THEN 1 ELSE 0 END as is_read
+        FROM notifications n
+        INNER JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+            AND nd.user_id = :user_id
+            AND nd.delivery_method = 'in_app'
+        WHERE n.is_active = 1 AND n.status = 'sent' AND (n.target_area_id IS NULL OR n.target_area_id = :area_id) AND nd.user_id = :user_id AND nd.delivery_method = 'in_app'
+        ORDER BY 
+            CASE n.priority 
+                WHEN 'urgent' THEN 1 
+                WHEN 'high' THEN 2 
+                WHEN 'medium' THEN 3 
+                WHEN 'low' THEN 4 
+            END,
+            n.sent_at DESC
+        LIMIT :limit OFFSET :offset
+[27-Aug-2026 04:09:45 Africa/Lusaka] Params: Array
+(
+    [user_id] => 10
+    [area_id] => 1
+    [limit] => 20
+    [offset] => 0
+)
+
+[27-Aug-2026 04:09:52 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:09:52 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:09:52 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:09:57 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:09:58 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:09:58 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:38:46 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:38:46 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:38:46 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:38:54 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:38:54 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:38:54 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:38:54 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:38:54 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:38:54 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:39:17 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:39:17 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:39:17 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:02 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:02 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:02 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:02 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:02 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:02 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:09 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:09 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:09 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:09 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:09 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:09 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:24 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:24 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:24 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:24 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:24 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:24 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:27 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:27 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:27 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:46 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:46 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:46 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:40:46 Africa/Lusaka] Insert SQL: INSERT INTO user_reports (user_id, area_id, report_type, title, description, status, created_at) VALUES (:user_id, :area_id, :report_type, :title, :description, :status, :created_at)
+[27-Aug-2026 04:40:46 Africa/Lusaka] Insert Data: Array
+(
+    [user_id] => 10
+    [area_id] => 1
+    [report_type] => illegal_dumping
+    [title] => ZA
+    [description] => ZA
+    [status] => pending
+    [created_at] => 2026-08-27 04:40:46
+)
+
+[27-Aug-2026 04:40:46 Africa/Lusaka] Insert successful. Last ID: 4
+[27-Aug-2026 04:40:48 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:40:49 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:40:49 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:41:07 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:41:07 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:41:07 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 04:41:11 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 04:41:11 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 04:41:11 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:05:23 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:05:23 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:05:23 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:19:53 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:19:53 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:19:53 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:19:59 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:19:59 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:19:59 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:19:59 Africa/Lusaka] Query error: SQLSTATE[23000]: Integrity constraint violation: 1052 Column 'is_active' in where clause is ambiguous
+[27-Aug-2026 05:19:59 Africa/Lusaka] SQL: SELECT u.*, a.area_name 
+     FROM users u
+     LEFT JOIN areas a ON u.area_id = a.area_id
+     WHERE is_active = 1
+     ORDER BY u.created_at DESC
+     LIMIT ? OFFSET ?
+[27-Aug-2026 05:19:59 Africa/Lusaka] Params: Array
+(
+    [0] => 20
+    [1] => 0
+)
+
+[27-Aug-2026 05:20:08 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:20:08 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:20:08 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:20:14 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:20:14 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:20:14 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:20:17 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:20:17 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:20:17 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:20:19 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:20:19 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:20:19 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:20:40 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:20:40 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:20:40 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:20:40 Africa/Lusaka] Insert SQL: INSERT INTO collection_schedule (area_id, day_of_week, collection_time, waste_type, route_notes, is_active, created_by) VALUES (:area_id, :day_of_week, :collection_time, :waste_type, :route_notes, :is_active, :created_by)
+[27-Aug-2026 05:20:40 Africa/Lusaka] Insert Data: Array
+(
+    [area_id] => 9
+    [day_of_week] => 0
+    [collection_time] => 07:00
+    [waste_type] => general
+    [route_notes] => QWE
+    [is_active] => 1
+    [created_by] => 10
+)
+
+[27-Aug-2026 05:20:40 Africa/Lusaka] Insert successful. Last ID: 3
+[27-Aug-2026 05:20:41 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:20:41 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:20:41 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:20:53 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:20:53 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:20:53 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:21:01 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:21:01 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:21:01 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:22:02 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:22:02 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:22:02 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:22:36 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:22:36 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:22:36 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:22:42 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:22:42 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:22:42 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:22:46 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:22:46 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:22:46 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:22:48 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:22:48 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:22:48 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:23:05 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:23:05 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:23:05 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:23:05 Africa/Lusaka] Insert SQL: INSERT INTO collection_schedule (area_id, day_of_week, collection_time, waste_type, route_notes, is_active, created_by) VALUES (:area_id, :day_of_week, :collection_time, :waste_type, :route_notes, :is_active, :created_by)
+[27-Aug-2026 05:23:05 Africa/Lusaka] Insert Data: Array
+(
+    [area_id] => 1
+    [day_of_week] => 0
+    [collection_time] => 07:00
+    [waste_type] => general
+    [route_notes] => QWE
+    [is_active] => 1
+    [created_by] => 10
+)
+
+[27-Aug-2026 05:23:06 Africa/Lusaka] Insert successful. Last ID: 4
+[27-Aug-2026 05:23:06 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:23:06 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:23:06 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:23:16 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:23:16 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:23:16 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:23:36 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:23:36 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:23:36 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:23:36 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:23:36 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:23:36 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:24:02 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:24:02 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:24:02 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:25:02 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:25:02 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:25:02 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:25:53 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:25:53 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:25:53 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:26:45 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:26:45 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:26:45 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:27:01 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:27:01 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:27:01 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:27:19 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:27:19 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:27:19 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:27:25 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:27:25 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:27:25 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:27:41 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:27:41 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:27:41 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:27:41 Africa/Lusaka] Insert SQL: INSERT INTO system_logs (user_id, action, entity_type, entity_id, details, ip_address, user_agent) VALUES (:user_id, :action, :entity_type, :entity_id, :details, :ip_address, :user_agent)
+[27-Aug-2026 05:27:41 Africa/Lusaka] Insert Data: Array
+(
+    [user_id] => 10
+    [action] => update_report_status
+    [entity_type] => user_reports
+    [entity_id] => 4
+    [details] => {"old_status":"pending","new_status":"resolved"}
+    [ip_address] => ::1
+    [user_agent] => Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36 Edg/150.0.0.0
+)
+
+[27-Aug-2026 05:27:42 Africa/Lusaka] Insert successful. Last ID: 12
+[27-Aug-2026 05:27:46 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:27:46 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:27:46 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:28:28 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:28:28 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:28:28 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:28:50 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:28:50 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:28:50 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:28:56 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:28:56 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:28:56 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:28:59 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:28:59 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:28:59 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:29:59 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:29:59 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:29:59 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:30:59 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:30:59 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:30:59 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:32:00 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:32:00 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:32:00 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:32:55 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:32:55 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:32:55 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:32:58 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:32:58 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:32:58 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:33:09 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:33:09 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:33:09 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:33:29 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:33:29 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:33:29 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:33:50 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:33:50 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:33:50 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:34:50 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:34:50 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:34:50 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:35:50 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:35:50 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:35:50 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:36:50 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:36:50 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:36:50 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:37:50 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:37:50 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:37:50 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:38:50 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:38:51 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:38:51 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:39:51 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:39:51 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:39:51 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:40:51 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:40:51 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:40:51 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:41:56 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:41:56 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:41:56 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:42:57 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:42:57 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:42:57 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:43:58 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:43:58 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:43:58 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:44:59 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:44:59 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:44:59 Africa/Lusaka] Database connected successfully: waste-management-lusaka
+[27-Aug-2026 05:46:00 Africa/Lusaka] Config loaded successfully. Database: waste-management-lusaka
+[27-Aug-2026 05:46:00 Africa/Lusaka] Using existing database: waste-management-lusaka
+[27-Aug-2026 05:46:00 Africa/Lusaka] Database connected successfully: waste-management-lusaka
