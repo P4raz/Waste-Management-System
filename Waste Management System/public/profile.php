@@ -1,6 +1,6 @@
 <?php
 // =============================================
-// PROFILE PAGE - User Profile
+// USER PROFILE PAGE - WITH PROPER LOGOUT
 // =============================================
 
 require_once __DIR__ . '/../includes/config.php';
@@ -9,27 +9,43 @@ auth()->requireAuth();
 $user = auth()->getCurrentUser();
 $db = db();
 
-// Get user's area name
-$area = $db->fetch(
+// Get user's area
+$areaResult = $db->fetch(
     "SELECT area_name FROM areas WHERE area_id = ?",
     [$user['area_id']]
 );
+$areaName = ($areaResult && isset($areaResult['area_name'])) ? $areaResult['area_name'] : 'Not set';
 
-// Get user statistics
-$stats = [
-    'notifications' => $db->fetch(
-        "SELECT COUNT(*) as count FROM notification_delivery WHERE user_id = ?",
-        [$user['user_id']]
-    ),
-    'reports' => $db->fetch(
-        "SELECT COUNT(*) as count FROM user_reports WHERE user_id = ?",
-        [$user['user_id']]
-    ),
-    'resolved_reports' => $db->fetch(
-        "SELECT COUNT(*) as count FROM user_reports WHERE user_id = ? AND status = 'resolved'",
-        [$user['user_id']]
-    )
-];
+// Get unread count
+$unreadResult = $db->fetch(
+    "SELECT COUNT(DISTINCT n.notification_id) as count
+     FROM notifications n
+     LEFT JOIN notification_delivery nd ON n.notification_id = nd.notification_id 
+         AND nd.user_id = ?
+         AND nd.delivery_method = 'in_app'
+     WHERE n.is_active = 1 
+     AND n.status = 'sent'
+     AND (n.target_area_id IS NULL OR n.target_area_id = ?)
+     AND nd.read_at IS NULL",
+    [$user['user_id'], $user['area_id']]
+);
+$unreadCount = ($unreadResult && isset($unreadResult['count'])) ? (int)$unreadResult['count'] : 0;
+
+// Get statistics
+$stats = array(
+    'notifications' => 0,
+    'reports' => 0,
+    'resolved_reports' => 0
+);
+
+$statsResult = $db->fetch("SELECT COUNT(*) as count FROM notification_delivery WHERE user_id = ?", [$user['user_id']]);
+if ($statsResult && isset($statsResult['count'])) $stats['notifications'] = (int)$statsResult['count'];
+
+$statsResult = $db->fetch("SELECT COUNT(*) as count FROM user_reports WHERE user_id = ?", [$user['user_id']]);
+if ($statsResult && isset($statsResult['count'])) $stats['reports'] = (int)$statsResult['count'];
+
+$statsResult = $db->fetch("SELECT COUNT(*) as count FROM user_reports WHERE user_id = ? AND status = 'resolved'", [$user['user_id']]);
+if ($statsResult && isset($statsResult['count'])) $stats['resolved_reports'] = (int)$statsResult['count'];
 
 // Handle profile update
 $message = '';
@@ -48,10 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     } else {
         $result = $db->update(
             'users',
-            [
-                'full_name' => $fullName,
-                'phone_number' => $phone
-            ],
+            ['full_name' => $fullName, 'phone_number' => $phone],
             'user_id = :user_id',
             ['user_id' => $user['user_id']]
         );
@@ -59,13 +72,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if ($result) {
             $message = 'Profile updated successfully!';
             $messageType = 'success';
-            // Refresh user data
             $user = auth()->getCurrentUser();
         } else {
-            $message = 'Failed to update profile. Please try again.';
+            $message = 'Failed to update profile.';
             $messageType = 'error';
         }
     }
+}
+
+function formatDate($date, $format = 'F d, Y') {
+    if (empty($date)) return '';
+    $timestamp = is_numeric($date) ? (int)$date : strtotime($date);
+    if ($timestamp === false || $timestamp === -1) return '';
+    return date($format, $timestamp);
 }
 ?>
 <!DOCTYPE html>
@@ -73,410 +92,81 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Profile - WasteAlert Lusaka</title>
+    <title>My Profile - WasteLink Lusaka</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', sans-serif;
-            background: #f0f2f5;
-            color: #1a1a1a;
-            padding-top: 80px;
-            min-height: 100vh;
-        }
+        body { font-family: 'Inter', sans-serif; background: #f0f2f5; color: #1a1a1a; padding-top: 80px; min-height: 100vh; }
 
-        .navbar {
-            background: rgba(255, 255, 255, 0.98);
-            backdrop-filter: blur(10px);
-            box-shadow: 0 1px 20px rgba(0, 0, 0, 0.06);
-            padding: 0 40px;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 1000;
-            height: 80px;
-            display: flex;
-            align-items: center;
-            border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-        }
-
-        .navbar-container {
-            max-width: 1280px;
-            width: 100%;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .navbar-brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            text-decoration: none;
-        }
-
-        .navbar-brand .brand-icon {
-            width: 42px;
-            height: 42px;
-            background: linear-gradient(135deg, #2e7d32, #1b5e20);
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 20px;
-        }
-
-        .navbar-brand .brand-text {
-            font-size: 22px;
-            font-weight: 800;
-            color: #1a1a1a;
-            letter-spacing: -0.5px;
-        }
-
+        .navbar { background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(10px); box-shadow: 0 1px 20px rgba(0, 0, 0, 0.06); padding: 0 40px; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; height: 80px; display: flex; align-items: center; border-bottom: 1px solid rgba(0, 0, 0, 0.04); }
+        .navbar-container { max-width: 1280px; width: 100%; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .navbar-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+        .navbar-brand .brand-icon { width: 42px; height: 42px; background: linear-gradient(135deg, #2e7d32, #1b5e20); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; }
+        .navbar-brand .brand-text { font-size: 22px; font-weight: 800; color: #1a1a1a; letter-spacing: -0.5px; }
         .navbar-brand .brand-text span { color: #2e7d32; }
 
-        .navbar-menu {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
+        .navbar-menu { display: flex; align-items: center; gap: 4px; }
+        .navbar-menu a { color: #4a4a4a; text-decoration: none; padding: 10px 18px; border-radius: 10px; font-weight: 500; font-size: 14px; transition: all 0.3s ease; display: flex; align-items: center; gap: 8px; }
+        .navbar-menu a:hover { background: rgba(46, 125, 50, 0.08); color: #2e7d32; }
+        .navbar-menu a .badge { background: #d32f2f; color: white; font-size: 11px; padding: 2px 8px; border-radius: 50px; margin-left: 2px; font-weight: 700; }
 
-        .navbar-menu a {
-            color: #4a4a4a;
-            text-decoration: none;
-            padding: 10px 18px;
-            border-radius: 10px;
-            font-weight: 500;
-            font-size: 14px;
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+        .dropdown { position: relative; cursor: pointer; }
+        .dropdown-toggle { padding: 10px 18px; border-radius: 10px; transition: all 0.3s ease; display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; color: #4a4a4a; background: none; border: none; font-family: 'Inter', sans-serif; cursor: pointer; }
+        .dropdown-toggle:hover { background: rgba(46, 125, 50, 0.08); color: #2e7d32; }
+        .dropdown-toggle .avatar { width: 32px; height: 32px; background: linear-gradient(135deg, #2e7d32, #1b5e20); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 14px; }
 
-        .navbar-menu a:hover {
-            background: rgba(46, 125, 50, 0.08);
-            color: #2e7d32;
-        }
-
-        .navbar-menu a.active {
-            color: #2e7d32;
-            background: rgba(46, 125, 50, 0.1);
-        }
-
-        .dropdown {
-            position: relative;
-            cursor: pointer;
-        }
-
-        .dropdown-toggle {
-            padding: 10px 18px;
-            border-radius: 10px;
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 500;
-            font-size: 14px;
-            color: #4a4a4a;
-            background: none;
-            border: none;
-            font-family: 'Inter', sans-serif;
-            cursor: pointer;
-        }
-
-        .dropdown-toggle:hover {
-            background: rgba(46, 125, 50, 0.08);
-            color: #2e7d32;
-        }
-
-        .dropdown-toggle .avatar {
-            width: 32px;
-            height: 32px;
-            background: linear-gradient(135deg, #2e7d32, #1b5e20);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: 600;
-            font-size: 14px;
-        }
-
-        .dropdown-menu {
-            display: none;
-            position: absolute;
-            right: 0;
-            top: 100%;
-            background: white;
-            min-width: 220px;
-            border-radius: 12px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
-            margin-top: 8px;
-            padding: 8px 0;
-            border: 1px solid rgba(0, 0, 0, 0.04);
-        }
-
-        .dropdown:hover .dropdown-menu,
-        .dropdown.active .dropdown-menu { display: block; }
-
-        .dropdown-menu a {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 20px;
-            color: #4a4a4a;
-            text-decoration: none;
-            transition: all 0.3s ease;
-            font-size: 14px;
-        }
-
-        .dropdown-menu a:hover {
-            background: #f8faf8;
-            color: #2e7d32;
-        }
-
+        .dropdown-menu { display: none; position: absolute; right: 0; top: 100%; background: white; min-width: 220px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12); margin-top: 8px; padding: 8px 0; border: 1px solid rgba(0, 0, 0, 0.04); }
+        .dropdown:hover .dropdown-menu, .dropdown.active .dropdown-menu { display: block; }
+        .dropdown-menu a { display: flex; align-items: center; gap: 12px; padding: 10px 20px; color: #4a4a4a; text-decoration: none; transition: all 0.3s ease; font-size: 14px; }
+        .dropdown-menu a:hover { background: #f8faf8; color: #2e7d32; }
         .dropdown-menu a i { width: 20px; text-align: center; }
         .dropdown-menu hr { border: none; border-top: 1px solid #e8e8e8; margin: 4px 0; }
-        .dropdown-menu .logout-link { color: #d32f2f; }
-        .dropdown-menu .logout-link:hover { background: #ffebee; color: #d32f2f; }
+        .dropdown-menu .logout-link { color: #d32f2f; font-weight: 600; cursor: pointer; }
+        .dropdown-menu .logout-link:hover { background: #ffebee; color: #b71c1c; }
+        .dropdown-menu .logout-link i { color: #d32f2f; }
 
-        .page-container {
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 24px 20px 40px;
-        }
-
-        .page-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            flex-wrap: wrap;
-            gap: 16px;
-        }
-
-        .page-header-left h1 {
-            font-size: 28px;
-            font-weight: 800;
-            color: #1a1a1a;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
+        .page-container { max-width: 800px; margin: 0 auto; padding: 24px 20px 40px; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+        .page-header-left h1 { font-size: 28px; font-weight: 800; color: #1a1a1a; display: flex; align-items: center; gap: 12px; }
         .page-header-left h1 i { color: #2e7d32; }
         .page-header-left .subtitle { color: #6c757d; font-size: 14px; margin-top: 2px; }
 
-        .profile-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 24px;
-        }
-
-        .card {
-            background: white;
-            border-radius: 16px;
-            padding: 28px 32px;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
-            border: 1px solid rgba(0, 0, 0, 0.04);
-        }
-
-        .card-full {
-            grid-column: 1 / -1;
-        }
-
-        .card-title {
-            font-size: 18px;
-            font-weight: 700;
-            color: #1a1a1a;
-            margin-bottom: 20px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
+        .card { background: white; border-radius: 16px; padding: 28px 32px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04); border: 1px solid rgba(0, 0, 0, 0.04); margin-bottom: 24px; }
+        .card-full { grid-column: 1 / -1; }
+        .card-title { font-size: 18px; font-weight: 700; color: #1a1a1a; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
         .card-title i { color: #2e7d32; }
 
-        .profile-avatar {
-            text-align: center;
-            margin-bottom: 20px;
-        }
+        .profile-avatar { text-align: center; margin-bottom: 20px; }
+        .profile-avatar .avatar-large { width: 100px; height: 100px; background: linear-gradient(135deg, #2e7d32, #1b5e20); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-size: 40px; font-weight: 700; margin: 0 auto 12px; box-shadow: 0 4px 20px rgba(46, 125, 50, 0.2); }
+        .profile-avatar .profile-name { font-size: 20px; font-weight: 700; color: #1a1a1a; }
+        .profile-avatar .profile-email { font-size: 14px; color: #6c757d; }
 
-        .profile-avatar .avatar-large {
-            width: 100px;
-            height: 100px;
-            background: linear-gradient(135deg, #2e7d32, #1b5e20);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 40px;
-            font-weight: 700;
-            margin: 0 auto 12px;
-            box-shadow: 0 4px 20px rgba(46, 125, 50, 0.2);
-        }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 20px 0; }
+        .stat-box { text-align: center; padding: 16px; background: #f8faf8; border-radius: 12px; }
+        .stat-box .stat-number { font-size: 24px; font-weight: 800; color: #2e7d32; }
+        .stat-box .stat-label { font-size: 12px; color: #6c757d; margin-top: 2px; }
 
-        .profile-avatar .profile-name {
-            font-size: 20px;
-            font-weight: 700;
-            color: #1a1a1a;
-        }
-
-        .profile-avatar .profile-email {
-            font-size: 14px;
-            color: #6c757d;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 16px;
-            margin: 20px 0;
-        }
-
-        .stat-box {
-            text-align: center;
-            padding: 16px;
-            background: #f8faf8;
-            border-radius: 12px;
-        }
-
-        .stat-box .stat-number {
-            font-size: 24px;
-            font-weight: 800;
-            color: #2e7d32;
-        }
-
-        .stat-box .stat-label {
-            font-size: 12px;
-            color: #6c757d;
-            margin-top: 2px;
-        }
-
-        .form-group {
-            margin-bottom: 18px;
-        }
-
-        .form-group label {
-            display: block;
-            margin-bottom: 6px;
-            font-weight: 600;
-            font-size: 14px;
-            color: #1a1a1a;
-        }
-
+        .form-group { margin-bottom: 18px; }
+        .form-group label { display: block; margin-bottom: 6px; font-weight: 600; font-size: 14px; color: #1a1a1a; }
         .form-group label .required { color: #d32f2f; }
+        .form-group input { width: 100%; padding: 10px 14px; border: 2px solid #e8e8e8; border-radius: 10px; font-size: 14px; font-family: 'Inter', sans-serif; transition: all 0.3s ease; background: #f8faf8; }
+        .form-group input:focus { outline: none; border-color: #2e7d32; background: white; box-shadow: 0 0 0 4px rgba(46, 125, 50, 0.08); }
+        .form-group input:disabled { background: #f0f0f0; cursor: not-allowed; }
 
-        .form-group input {
-            width: 100%;
-            padding: 10px 14px;
-            border: 2px solid #e8e8e8;
-            border-radius: 10px;
-            font-size: 14px;
-            font-family: 'Inter', sans-serif;
-            transition: all 0.3s ease;
-            background: #f8faf8;
-        }
+        .btn-save { padding: 12px 32px; background: #2e7d32; color: white; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; font-family: 'Inter', sans-serif; cursor: pointer; transition: all 0.3s ease; display: inline-flex; align-items: center; gap: 10px; }
+        .btn-save:hover { background: #1b5e20; transform: translateY(-2px); box-shadow: 0 8px 25px rgba(46, 125, 50, 0.3); }
 
-        .form-group input:focus {
-            outline: none;
-            border-color: #2e7d32;
-            background: white;
-            box-shadow: 0 0 0 4px rgba(46, 125, 50, 0.08);
-        }
+        .alert { padding: 14px 18px; border-radius: 10px; margin-bottom: 16px; font-size: 14px; display: flex; align-items: center; gap: 12px; }
+        .alert-success { background: #e8f5e9; color: #1b5e20; border: 1px solid #a5d6a7; }
+        .alert-error { background: #ffebee; color: #b71c1c; border: 1px solid #ef9a9a; }
+        .alert .alert-icon { font-size: 18px; }
+        .alert .alert-close { margin-left: auto; background: none; border: none; font-size: 18px; cursor: pointer; color: inherit; opacity: 0.7; }
 
-        .form-group input:disabled {
-            background: #f0f0f0;
-            cursor: not-allowed;
-        }
-
-        .btn-save {
-            padding: 12px 32px;
-            background: #2e7d32;
-            color: white;
-            border: none;
-            border-radius: 10px;
-            font-size: 15px;
-            font-weight: 700;
-            font-family: 'Inter', sans-serif;
-            cursor: pointer;
-            transition: all 0.3s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .btn-save:hover {
-            background: #1b5e20;
-            transform: translateY(-2px);
-            box-shadow: 0 8px 25px rgba(46, 125, 50, 0.3);
-        }
-
-        .btn-save:disabled {
-            opacity: 0.6;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .alert {
-            padding: 14px 18px;
-            border-radius: 10px;
-            margin-bottom: 16px;
-            font-size: 14px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .alert-success {
-            background: #e8f5e9;
-            color: #1b5e20;
-            border: 1px solid #a5d6a7;
-        }
-
-        .alert-error {
-            background: #ffebee;
-            color: #b71c1c;
-            border: 1px solid #ef9a9a;
-        }
-
-        .alert .alert-icon { font-size: 18px; flex-shrink: 0; }
-        .alert .alert-close {
-            margin-left: auto;
-            background: none;
-            border: none;
-            font-size: 18px;
-            cursor: pointer;
-            color: inherit;
-            opacity: 0.7;
-        }
-        .alert .alert-close:hover { opacity: 1; }
-
-        .info-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 12px 0;
-            border-bottom: 1px solid #f0f0f0;
-        }
-
+        .info-row { display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f0f0f0; }
         .info-row:last-child { border-bottom: none; }
-
-        .info-row .info-label {
-            color: #6c757d;
-            font-size: 14px;
-        }
-
-        .info-row .info-value {
-            font-weight: 500;
-            color: #1a1a1a;
-            font-size: 14px;
-        }
+        .info-row .info-label { color: #6c757d; font-size: 14px; }
+        .info-row .info-value { font-weight: 500; color: #1a1a1a; font-size: 14px; }
 
         @media (max-width: 768px) {
             .navbar { padding: 0 20px; height: 70px; }
@@ -486,12 +176,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             .navbar-brand .brand-text { font-size: 18px; }
             .page-header { flex-direction: column; align-items: flex-start; }
             .page-header-left h1 { font-size: 24px; }
-            .profile-grid { grid-template-columns: 1fr; }
             .card { padding: 20px; }
             .stats-grid { grid-template-columns: repeat(3, 1fr); }
             .dropdown-menu { right: -20px; }
         }
-
         @media (max-width: 480px) {
             .navbar { padding: 0 12px; height: 60px; }
             body { padding-top: 60px; }
@@ -507,11 +195,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             .btn-save { width: 100%; justify-content: center; }
             .dropdown-menu { right: -30px; min-width: 180px; }
         }
-
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 4px; }
         ::-webkit-scrollbar-thumb { background: #c8e6c9; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #a5d6a7; }
     </style>
 </head>
 <body>
@@ -520,14 +206,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         <div class="navbar-container">
             <a href="dashboard.php" class="navbar-brand">
                 <div class="brand-icon"><i class="fas fa-trash-alt"></i></div>
-                <span class="brand-text">Waste<span>Alert</span></span>
+                <span class="brand-text">Waste<span>Link</span></span>
             </a>
             <div class="navbar-menu">
                 <a href="dashboard.php"><i class="fas fa-home"></i><span>Dashboard</span></a>
-                <a href="notifications.php"><i class="fas fa-bell"></i><span>Alerts</span></a>
+                <a href="notifications.php"><i class="fas fa-bell"></i><span>Alerts</span>
+                    <?php if ($unreadCount > 0): ?><span class="badge"><?php echo $unreadCount; ?></span><?php endif; ?>
+                </a>
                 <a href="schedule.php"><i class="fas fa-calendar-alt"></i><span>Schedule</span></a>
                 <a href="report.php"><i class="fas fa-flag"></i><span>Report</span></a>
-                <a href="profile.php" class="active"><i class="fas fa-user"></i><span>Profile</span></a>
                 <div class="dropdown">
                     <button class="dropdown-toggle">
                         <div class="avatar"><?php echo strtoupper(substr($user['full_name'], 0, 1)); ?></div>
@@ -537,9 +224,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     <div class="dropdown-menu">
                         <a href="profile.php"><i class="fas fa-user"></i> My Profile</a>
                         <a href="settings.php"><i class="fas fa-cog"></i> Settings</a>
-                        <a href="#"><i class="fas fa-question-circle"></i> Help</a>
+                        <a href="recycling-tips.php"><i class="fas fa-recycle"></i> Recycling Tips</a>
                         <hr>
-                        <a href="/api/auth.php?action=logout" class="logout-link" id="logoutBtn"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                        <a href="#" class="logout-link" id="logoutBtn">
+                            <i class="fas fa-sign-out-alt"></i> Logout
+                        </a>
                     </div>
                 </div>
             </div>
@@ -562,123 +251,83 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             </div>
         <?php endif; ?>
 
-        <div class="profile-grid">
-            <!-- Profile Card -->
-            <div class="card card-full">
-                <div class="profile-avatar">
-                    <div class="avatar-large">
-                        <?php echo strtoupper(substr($user['full_name'], 0, 1)); ?>
-                    </div>
-                    <div class="profile-name"><?php echo htmlspecialchars($user['full_name']); ?></div>
-                    <div class="profile-email"><?php echo htmlspecialchars($user['email']); ?></div>
-                </div>
-
-                <div class="stats-grid">
-                    <div class="stat-box">
-                        <div class="stat-number"><?php echo $stats['notifications']['count']; ?></div>
-                        <div class="stat-label">Notifications</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-number"><?php echo $stats['reports']['count']; ?></div>
-                        <div class="stat-label">Reports</div>
-                    </div>
-                    <div class="stat-box">
-                        <div class="stat-number"><?php echo $stats['resolved_reports']['count']; ?></div>
-                        <div class="stat-label">Resolved</div>
-                    </div>
-                </div>
+        <div class="card card-full">
+            <div class="profile-avatar">
+                <div class="avatar-large"><?php echo strtoupper(substr($user['full_name'], 0, 1)); ?></div>
+                <div class="profile-name"><?php echo htmlspecialchars($user['full_name']); ?></div>
+                <div class="profile-email"><?php echo htmlspecialchars($user['email']); ?></div>
             </div>
 
-            <!-- Edit Profile -->
-            <div class="card card-full">
-                <div class="card-title">
-                    <i class="fas fa-edit"></i> Edit Profile
+            <div class="stats-grid">
+                <div class="stat-box">
+                    <div class="stat-number"><?php echo $stats['notifications']; ?></div>
+                    <div class="stat-label">Notifications</div>
                 </div>
-                <form method="POST" action="">
-                    <input type="hidden" name="action" value="update_profile">
-                    <input type="hidden" name="csrf_token" value="<?php echo generateCSRFToken(); ?>">
-
-                    <div class="form-group">
-                        <label for="full_name">Full Name <span class="required">*</span></label>
-                        <input type="text" id="full_name" name="full_name" value="<?php echo htmlspecialchars($user['full_name']); ?>" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="email">Email Address</label>
-                        <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled>
-                        <div class="helper-text">Email cannot be changed. Contact support for assistance.</div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="phone_number">Phone Number <span class="required">*</span></label>
-                        <input type="text" id="phone_number" name="phone_number" value="<?php echo htmlspecialchars($user['phone_number']); ?>" required>
-                        <div class="helper-text">Format: +260970000001 or 0970000001</div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="area">Area</label>
-                        <input type="text" id="area" value="<?php echo htmlspecialchars($area['area_name'] ?? 'Not set'); ?>" disabled>
-                        <div class="helper-text">Contact support to change your area.</div>
-                    </div>
-
-                    <div style="margin-top: 20px;">
-                        <button type="submit" class="btn-save">
-                            <i class="fas fa-save"></i> Update Profile
-                        </button>
-                    </div>
-                </form>
+                <div class="stat-box">
+                    <div class="stat-number"><?php echo $stats['reports']; ?></div>
+                    <div class="stat-label">Reports</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number"><?php echo $stats['resolved_reports']; ?></div>
+                    <div class="stat-label">Resolved</div>
+                </div>
             </div>
+        </div>
 
-            <!-- Account Information -->
-            <div class="card card-full">
-                <div class="card-title">
-                    <i class="fas fa-info-circle"></i> Account Information
+        <div class="card card-full">
+            <div class="card-title"><i class="fas fa-edit"></i> Edit Profile</div>
+            <form method="POST" action="">
+                <input type="hidden" name="action" value="update_profile">
+
+                <div class="form-group">
+                    <label for="full_name">Full Name <span class="required">*</span></label>
+                    <input type="text" id="full_name" name="full_name" value="<?php echo htmlspecialchars($user['full_name']); ?>" required>
                 </div>
-                <div class="info-row">
-                    <span class="info-label">Member Since</span>
-                    <span class="info-value"><?php echo formatDate($user['created_at'], 'F d, Y'); ?></span>
+
+                <div class="form-group">
+                    <label for="email">Email Address</label>
+                    <input type="email" id="email" value="<?php echo htmlspecialchars($user['email']); ?>" disabled>
                 </div>
-                <div class="info-row">
-                    <span class="info-label">Last Login</span>
-                    <span class="info-value"><?php echo $user['last_login'] ? formatDate($user['last_login'], 'F d, Y h:i A') : 'First login'; ?></span>
+
+                <div class="form-group">
+                    <label for="phone_number">Phone Number <span class="required">*</span></label>
+                    <input type="text" id="phone_number" name="phone_number" value="<?php echo htmlspecialchars($user['phone_number']); ?>" required>
                 </div>
-                <div class="info-row">
-                    <span class="info-label">Account Status</span>
-                    <span class="info-value">
-                        <?php if ($user['is_active']): ?>
-                            <span style="color: #2e7d32;"><i class="fas fa-check-circle"></i> Active</span>
-                        <?php else: ?>
-                            <span style="color: #d32f2f;"><i class="fas fa-times-circle"></i> Inactive</span>
-                        <?php endif; ?>
-                    </span>
+
+                <div class="form-group">
+                    <label for="area">Area</label>
+                    <input type="text" id="area" value="<?php echo htmlspecialchars($areaName); ?>" disabled>
                 </div>
-                <div class="info-row">
-                    <span class="info-label">Email Verified</span>
-                    <span class="info-value">
-                        <?php if ($user['is_verified']): ?>
-                            <span style="color: #2e7d32;"><i class="fas fa-check-circle"></i> Yes</span>
-                        <?php else: ?>
-                            <span style="color: #f57c00;"><i class="fas fa-exclamation-circle"></i> No</span>
-                        <?php endif; ?>
-                    </span>
-                </div>
-                <div class="info-row">
-                    <span class="info-label">User Role</span>
-                    <span class="info-value">
-                        <span style="text-transform: uppercase; font-size: 12px; font-weight: 600;">
-                            <?php echo $user['role'] === 'super_admin' ? 'Administrator' : ucfirst($user['role']); ?>
-                        </span>
-                    </span>
-                </div>
+
+                <button type="submit" class="btn-save"><i class="fas fa-save"></i> Update Profile</button>
+            </form>
+        </div>
+
+        <div class="card card-full">
+            <div class="card-title"><i class="fas fa-info-circle"></i> Account Information</div>
+            <div class="info-row">
+                <span class="info-label">Member Since</span>
+                <span class="info-value"><?php echo formatDate($user['created_at']); ?></span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Last Login</span>
+                <span class="info-value"><?php echo $user['last_login'] ? formatDate($user['last_login'], 'F d, Y h:i A') : 'First login'; ?></span>
+            </div>
+            <div class="info-row">
+                <span class="info-label">Account Status</span>
+                <span class="info-value"><?php echo $user['is_active'] ? 'Active' : 'Inactive'; ?></span>
             </div>
         </div>
     </div>
 
     <script>
+        // =============================================
+        // LOGOUT HANDLER - Redirects to Landing Page
+        // =============================================
         document.getElementById('logoutBtn')?.addEventListener('click', function(e) {
             e.preventDefault();
             if (confirm('Are you sure you want to logout?')) {
-                window.location.href = '/api/auth.php?action=logout';
+                window.location.href = '../api/logout.php';
             }
         });
 
@@ -689,15 +338,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         document.addEventListener('click', function(e) {
             if (!e.target.closest('.dropdown')) {
-                document.querySelectorAll('.dropdown').forEach(el => el.classList.remove('active'));
+                document.querySelectorAll('.dropdown').forEach(function(el) {
+                    el.classList.remove('active');
+                });
             }
         });
 
-        // Auto-hide alerts after 5 seconds
-        document.querySelectorAll('.alert-success, .alert-error').forEach(alert => {
-            setTimeout(() => {
-                alert.style.display = 'none';
-            }, 5000);
+        document.querySelectorAll('.alert-success, .alert-error').forEach(function(alert) {
+            setTimeout(function() { alert.style.display = 'none'; }, 5000);
         });
 
         console.log('👤 Profile page loaded');

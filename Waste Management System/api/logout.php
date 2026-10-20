@@ -1,12 +1,11 @@
 <?php
 // =============================================
-// LOGOUT HANDLER - COMPLETE FIX
+// USER LOGOUT HANDLER - Redirects to Landing Page
 // =============================================
 
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
 
-// Start session if not already started
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -21,22 +20,6 @@ if (isset($_COOKIE[session_name()])) {
 
 // Destroy the session
 session_destroy();
-
-// =============================================
-// REDIRECT TO LANDING PAGE (public/index.php)
-// =============================================
-
-// Check if it's an AJAX request
-if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && 
-    strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-    header('Content-Type: application/json');
-    echo json_encode([
-        'status' => 'success',
-        'message' => 'Logged out successfully',
-        'redirect' => '../public/index.php'
-    ]);
-    exit;
-}
 
 // Redirect to landing page
 header('Location: ../public/index.php');

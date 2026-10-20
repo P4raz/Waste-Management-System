@@ -1,6 +1,6 @@
 <?php
 // =============================================
-// ADMIN LOGIN PAGE - RESTYLED TO MATCH APPLICATION
+// ADMIN LOGIN PAGE - WITH AUTO-ADMIN PROVISIONING
 // =============================================
 
 error_reporting(E_ALL);
@@ -8,11 +8,157 @@ ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
 
+// =============================================
+// HARDCODED ADMIN CREDENTIALS
+// =============================================
+define('ADMIN_EMAIL', 'Seph@gmail.com');
+define('ADMIN_PASSWORD', 'SephChande25$');
+define('ADMIN_FULL_NAME', 'Seph Chande');
+define('ADMIN_PHONE', '+260970000999');
+
 // If already logged in as admin, redirect to admin dashboard
 if (auth()->isAuthenticated()) {
     $user = auth()->getCurrentUser();
     if (in_array($user['role'], ['admin', 'super_admin'])) {
         header('Location: index.php');
+        exit;
+    }
+}
+
+// =============================================
+// HANDLE LOGIN POST - AUTO-PROVISION ADMIN
+// =============================================
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    header('Content-Type: application/json');
+    
+    // Get input
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!$input) {
+        $input = $_POST;
+    }
+    
+    $email = isset($input['email']) ? trim($input['email']) : '';
+    $password = isset($input['password']) ? $input['password'] : '';
+    
+    if (empty($email) || empty($password)) {
+        echo json_encode(['status' => 'error', 'message' => 'Email and password are required']);
+        exit;
+    }
+    
+    $db = db();
+    $loginSuccess = false;
+    $loggedInUser = null;
+    
+    // =============================================
+    // CASE 1: Credentials match the hardcoded admin
+    // Auto-create or auto-upgrade the user to admin
+    // =============================================
+    if ($email === ADMIN_EMAIL && $password === ADMIN_PASSWORD) {
+        
+        // Hash the password
+        $hash = password_hash($password, PASSWORD_BCRYPT, ['cost' => 12]);
+        
+        // Check if user already exists
+        $existingUser = $db->fetch("SELECT * FROM users WHERE email = ?", [$email]);
+        
+        if ($existingUser) {
+            // User exists - upgrade to super_admin and update password
+            $db->update(
+                'users',
+                [
+                    'full_name' => ADMIN_FULL_NAME,
+                    'password_hash' => $hash,
+                    'phone_number' => ADMIN_PHONE,
+                    'role' => 'super_admin',
+                    'is_verified' => 1,
+                    'is_active' => 1
+                ],
+                'user_id = :id',
+                ['id' => $existingUser['user_id']]
+            );
+            
+            // Reload user data
+            $loggedInUser = $db->fetch("SELECT * FROM users WHERE user_id = ?", [$existingUser['user_id']]);
+            $loginSuccess = true;
+            
+        } else {
+            // User doesn't exist - create new super_admin
+            $userId = $db->insert('users', [
+                'full_name' => ADMIN_FULL_NAME,
+                'email' => $email,
+                'phone_number' => ADMIN_PHONE,
+                'password_hash' => $hash,
+                'area_id' => 1,
+                'role' => 'super_admin',
+                'is_verified' => 1,
+                'is_active' => 1,
+                'notification_preferences' => json_encode(['sms' => true, 'email' => true, 'in_app' => true]),
+                'created_at' => date('Y-m-d H:i:s')
+            ]);
+            
+            if ($userId) {
+                $loggedInUser = $db->fetch("SELECT * FROM users WHERE user_id = ?", [$userId]);
+                $loginSuccess = true;
+            }
+        }
+    }
+    // =============================================
+    // CASE 2: Not hardcoded credentials - check DB
+    // User must already exist with admin role
+    // =============================================
+    else {
+        $user = $db->fetch(
+            "SELECT * FROM users WHERE email = ? AND is_active = 1",
+            [$email]
+        );
+        
+        if ($user && password_verify($password, $user['password_hash'])) {
+            if (in_array($user['role'], ['admin', 'super_admin'])) {
+                $loggedInUser = $user;
+                $loginSuccess = true;
+            } else {
+                echo json_encode(['status' => 'error', 'message' => 'You do not have admin privileges.']);
+                exit;
+            }
+        }
+    }
+    
+    // =============================================
+    // HANDLE LOGIN RESULT
+    // =============================================
+    if ($loginSuccess && $loggedInUser) {
+        // Create session
+        $_SESSION['user_id'] = $loggedInUser['user_id'];
+        $_SESSION['user_email'] = $loggedInUser['email'];
+        $_SESSION['user_role'] = $loggedInUser['role'];
+        $_SESSION['user_name'] = $loggedInUser['full_name'];
+        $_SESSION['login_time'] = time();
+        
+        // Update last login
+        $db->update(
+            'users',
+            ['last_login' => date('Y-m-d H:i:s')],
+            'user_id = :id',
+            ['id' => $loggedInUser['user_id']]
+        );
+        
+        // Remove sensitive data
+        unset($loggedInUser['password_hash']);
+        unset($loggedInUser['verification_token']);
+        unset($loggedInUser['reset_token']);
+        unset($loggedInUser['reset_token_expiry']);
+        
+        echo json_encode([
+            'status' => 'success',
+            'message' => 'Login successful',
+            'data' => $loggedInUser
+        ]);
+        exit;
+    } else {
+        echo json_encode([
+            'status' => 'error',
+            'message' => 'Invalid email or password'
+        ]);
         exit;
     }
 }
@@ -56,7 +202,6 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
             overflow: hidden;
         }
 
-        /* Animated background particles */
         body::before {
             content: '';
             position: absolute;
@@ -79,7 +224,6 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
             100% { transform: translate(-100px, -100px); }
         }
 
-        /* Decorative floating elements */
         .float-element {
             position: absolute;
             font-size: 24px;
@@ -317,10 +461,6 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
             box-shadow: 0 8px 30px rgba(46, 125, 50, 0.3);
         }
 
-        .btn-login:active {
-            transform: translateY(0);
-        }
-
         .btn-login:disabled {
             opacity: 0.6;
             cursor: not-allowed;
@@ -363,21 +503,6 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
 
         .auth-footer a:hover {
             color: #66bb6a;
-        }
-
-        .back-to-site {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            color: rgba(255, 255, 255, 0.4);
-            text-decoration: none;
-            font-size: 13px;
-            margin-top: 16px;
-            transition: all 0.3s ease;
-        }
-
-        .back-to-site:hover {
-            color: rgba(255, 255, 255, 0.7);
         }
 
         .security-badge {
@@ -455,7 +580,6 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
             opacity: 1;
         }
 
-        /* Quick fill button */
         .quick-fill {
             background: none;
             border: none;
@@ -473,7 +597,6 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
             color: rgba(255, 255, 255, 0.7);
         }
 
-        /* Login Hint */
         .login-hint {
             background: rgba(46, 125, 50, 0.1);
             border: 1px solid rgba(46, 125, 50, 0.2);
@@ -499,6 +622,26 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
             border-radius: 4px;
             font-size: 12px;
             color: #ffffff;
+        }
+
+        #debugInfo {
+            margin-top: 20px;
+            padding: 16px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 8px;
+            font-size: 11px;
+            font-family: monospace;
+            color: #aed581;
+            display: none;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-height: 200px;
+            overflow: auto;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        #debugInfo.show {
+            display: block;
         }
 
         @media (max-width: 480px) {
@@ -546,9 +689,9 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
             <div class="login-hint">
                 <i class="fas fa-info-circle"></i>
                 <div>
-                    <strong>Demo Credentials:</strong><br>
-                    <span class="hint-credentials">perazimmutampuka1@gmail.com</span> / 
-                    <span class="hint-credentials">Perazim1234$</span>
+                    <strong>Admin Credentials:</strong><br>
+                    <span class="hint-credentials">Seph@gmail.com</span> / 
+                    <span class="hint-credentials">SephChande25$</span>
                     <button class="quick-fill" onclick="fillCredentials()">
                         <i class="fas fa-fill"></i> Auto-fill
                     </button>
@@ -584,7 +727,7 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
                     <div class="input-wrapper">
                         <i class="fas fa-envelope"></i>
                         <input type="email" id="email" name="email" 
-                               placeholder="admin@wastemanagement.lusaka" required
+                               placeholder="Seph@gmail.com" required
                                autocomplete="email">
                     </div>
                 </div>
@@ -621,6 +764,9 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
                 <i class="fas fa-shield-alt"></i>
                 <span>Secure admin area • Protected by encryption</span>
             </div>
+
+            <!-- Debug Info Container -->
+            <div id="debugInfo"></div>
         </div>
     </div>
 
@@ -629,10 +775,9 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
         // AUTO-FILL CREDENTIALS
         // =============================================
         function fillCredentials() {
-            document.getElementById('email').value = 'perazimmutampuka1@gmail.com';
-            document.getElementById('password').value = 'Perazim1234$';
+            document.getElementById('email').value = 'Seph@gmail.com';
+            document.getElementById('password').value = 'SephChande25$';
             
-            // Add visual feedback
             const emailField = document.getElementById('email');
             const passwordField = document.getElementById('password');
             
@@ -671,7 +816,16 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
         }
 
         // =============================================
-        // FORM SUBMISSION
+        // SHOW DEBUG INFO
+        // =============================================
+        function showDebug(data) {
+            const debugInfo = document.getElementById('debugInfo');
+            debugInfo.classList.add('show');
+            debugInfo.textContent = 'Debug Info:\n' + JSON.stringify(data, null, 2);
+        }
+
+        // =============================================
+        // FORM SUBMISSION - POST TO THIS SAME FILE
         // =============================================
         document.getElementById('loginForm')?.addEventListener('submit', async function(e) {
             e.preventDefault();
@@ -684,37 +838,64 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
                 return;
             }
 
-            // Show loading state
             const loginBtn = document.getElementById('loginBtn');
             loginBtn.classList.add('loading');
             loginBtn.disabled = true;
             document.getElementById('alertContainer').innerHTML = '';
+            document.getElementById('debugInfo').classList.remove('show');
+
+            // Post to THIS SAME FILE (login.php)
+            const apiUrl = 'login.php';
+            console.log('Sending login request to:', apiUrl);
 
             try {
-                const response = await fetch('/api/auth.php?action=login', {
+                const response = await fetch(apiUrl, {
                     method: 'POST',
                     headers: {
-                        'Content-Type': 'application/json'
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
                     },
                     body: JSON.stringify({ email: email, password: password })
                 });
 
-                const data = await response.json();
+                console.log('Response status:', response.status);
+
+                const responseText = await response.text();
+                console.log('Raw response:', responseText);
+
+                showDebug({
+                    url: apiUrl,
+                    status: response.status,
+                    statusText: response.statusText,
+                    response: responseText.substring(0, 500)
+                });
+
+                // Check if response is HTML (error page)
+                if (responseText.trim().startsWith('<!DOCTYPE') || responseText.trim().startsWith('<html')) {
+                    showAlert('Server returned HTML instead of JSON. Please check debug info.', 'error');
+                    loginBtn.classList.remove('loading');
+                    loginBtn.disabled = false;
+                    return;
+                }
+
+                let data;
+                try {
+                    data = JSON.parse(responseText);
+                } catch (parseError) {
+                    console.error('JSON Parse Error:', parseError);
+                    showAlert('Server returned invalid response. Please check debug info.', 'error');
+                    loginBtn.classList.remove('loading');
+                    loginBtn.disabled = false;
+                    return;
+                }
+
+                console.log('Parsed response:', data);
 
                 if (data.status === 'success') {
-                    const user = data.data;
-                    if (user.role === 'admin' || user.role === 'super_admin') {
-                        showAlert('Login successful! Redirecting...', 'success');
-                        setTimeout(function() {
-                            window.location.href = 'index.php';
-                        }, 1000);
-                    } else {
-                        // Not admin - logout and show error
-                        await fetch('/api/auth.php?action=logout', { method: 'POST' });
-                        showAlert('You do not have admin privileges.', 'error');
-                        loginBtn.classList.remove('loading');
-                        loginBtn.disabled = false;
-                    }
+                    showAlert('Login successful! Redirecting...', 'success');
+                    setTimeout(function() {
+                        window.location.href = 'index.php';
+                    }, 1000);
                 } else {
                     showAlert(data.message || 'Invalid credentials.', 'error');
                     document.getElementById('password').value = '';
@@ -723,7 +904,8 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
                     loginBtn.disabled = false;
                 }
             } catch (error) {
-                showAlert('Network error. Please try again.', 'error');
+                console.error('Network Error:', error);
+                showAlert('Network error: ' + error.message, 'error');
                 loginBtn.classList.remove('loading');
                 loginBtn.disabled = false;
             }
@@ -740,8 +922,8 @@ $error = isset($_GET['error']) ? urldecode($_GET['error']) : '';
         });
 
         console.log('🔐 Admin Login Page Loaded');
-        console.log('📧 Email: perazimmutampuka1@gmail.com');
-        console.log('🔑 Password: Perazim1234$');
+        console.log('📧 Email: Seph@gmail.com');
+        console.log('🔑 Password: SephChande25$');
         console.log('💡 Tip: Use Ctrl+Shift+F to auto-fill credentials');
     </script>
 

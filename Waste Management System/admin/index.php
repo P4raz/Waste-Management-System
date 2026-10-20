@@ -8,9 +8,7 @@ ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
 
-// =============================================
-// ADMIN AUTHENTICATION CHECK
-// =============================================
+// Admin authentication check
 if (!auth()->isAuthenticated()) {
     header('Location: login.php?error=' . urlencode('Please login to access the admin dashboard.'));
     exit;
@@ -25,77 +23,76 @@ if (!$user || !in_array($user['role'], ['admin', 'super_admin'])) {
 
 $db = db();
 
-// Get statistics
-$stats = [
-    'total_users' => $db->fetch("SELECT COUNT(*) as count FROM users WHERE role = 'user'"),
-    'total_admins' => $db->fetch("SELECT COUNT(*) as count FROM users WHERE role IN ('admin', 'super_admin')"),
-    'total_notifications' => $db->fetch("SELECT COUNT(*) as count FROM notifications"),
-    'sent_notifications' => $db->fetch("SELECT COUNT(*) as count FROM notifications WHERE status = 'sent'"),
-    'scheduled_notifications' => $db->fetch("SELECT COUNT(*) as count FROM notifications WHERE status = 'scheduled'"),
-    'total_reports' => $db->fetch("SELECT COUNT(*) as count FROM user_reports"),
-    'pending_reports' => $db->fetch("SELECT COUNT(*) as count FROM user_reports WHERE status = 'pending'"),
-    'resolved_reports' => $db->fetch("SELECT COUNT(*) as count FROM user_reports WHERE status = 'resolved'"),
-    'total_areas' => $db->fetch("SELECT COUNT(*) as count FROM areas"),
-    'active_areas' => $db->fetch("SELECT COUNT(*) as count FROM areas WHERE is_active = 1"),
-    'recent_users' => $db->fetchAll(
-        "SELECT user_id, full_name, email, created_at, is_verified, is_active 
-         FROM users 
-         ORDER BY created_at DESC 
-         LIMIT 5"
-    ),
-    'recent_reports' => $db->fetchAll(
-        "SELECT r.*, u.full_name 
-         FROM user_reports r 
-         JOIN users u ON r.user_id = u.user_id 
-         ORDER BY r.created_at DESC 
-         LIMIT 5"
-    ),
-    'recent_notifications' => $db->fetchAll(
-        "SELECT * FROM notifications ORDER BY created_at DESC LIMIT 5"
-    ),
-];
+// Statistics
+$totalUsers = 0;
+$totalAdmins = 0;
+$totalNotifications = 0;
+$totalReports = 0;
+$activeAreas = 0;
 
-$totalUsers = ($stats['total_users'] && isset($stats['total_users']['count'])) ? $stats['total_users']['count'] : 0;
-$totalAdmins = ($stats['total_admins'] && isset($stats['total_admins']['count'])) ? $stats['total_admins']['count'] : 0;
-$totalNotifications = ($stats['total_notifications'] && isset($stats['total_notifications']['count'])) ? $stats['total_notifications']['count'] : 0;
-$totalReports = ($stats['total_reports'] && isset($stats['total_reports']['count'])) ? $stats['total_reports']['count'] : 0;
-$activeAreas = ($stats['active_areas'] && isset($stats['active_areas']['count'])) ? $stats['active_areas']['count'] : 0;
+try {
+    $r = $db->fetch("SELECT COUNT(*) as count FROM users WHERE role = 'user'");
+    if ($r && isset($r['count'])) $totalUsers = (int)$r['count'];
+    
+    $r = $db->fetch("SELECT COUNT(*) as count FROM users WHERE role IN ('admin', 'super_admin')");
+    if ($r && isset($r['count'])) $totalAdmins = (int)$r['count'];
+    
+    $r = $db->fetch("SELECT COUNT(*) as count FROM notifications");
+    if ($r && isset($r['count'])) $totalNotifications = (int)$r['count'];
+    
+    $r = $db->fetch("SELECT COUNT(*) as count FROM user_reports");
+    if ($r && isset($r['count'])) $totalReports = (int)$r['count'];
+    
+    $r = $db->fetch("SELECT COUNT(*) as count FROM areas WHERE is_active = 1");
+    if ($r && isset($r['count'])) $activeAreas = (int)$r['count'];
+} catch (Exception $e) {
+    error_log('Dashboard stats error: ' . $e->getMessage());
+}
+
+$recentUsers = $db->fetchAll(
+    "SELECT user_id, full_name, email, created_at, is_verified, is_active 
+     FROM users 
+     ORDER BY created_at DESC 
+     LIMIT 5"
+);
+if (!is_array($recentUsers)) $recentUsers = array();
+
+$recentReports = $db->fetchAll(
+    "SELECT r.*, u.full_name 
+     FROM user_reports r 
+     JOIN users u ON r.user_id = u.user_id 
+     ORDER BY r.created_at DESC 
+     LIMIT 5"
+);
+if (!is_array($recentReports)) $recentReports = array();
 
 function getStatusBadge($status) {
-    $badges = [
+    $badges = array(
         'pending' => '<span class="badge badge-pending"><i class="fas fa-clock"></i> Pending</span>',
         'in_progress' => '<span class="badge badge-progress"><i class="fas fa-spinner"></i> In Progress</span>',
         'resolved' => '<span class="badge badge-resolved"><i class="fas fa-check-circle"></i> Resolved</span>',
-        'rejected' => '<span class="badge badge-rejected"><i class="fas fa-times-circle"></i> Rejected</span>',
-        'sent' => '<span class="badge badge-sent"><i class="fas fa-check-circle"></i> Sent</span>',
-        'scheduled' => '<span class="badge badge-scheduled"><i class="fas fa-clock"></i> Scheduled</span>',
-        'draft' => '<span class="badge badge-draft"><i class="fas fa-pencil"></i> Draft</span>'
-    ];
+        'rejected' => '<span class="badge badge-rejected"><i class="fas fa-times-circle"></i> Rejected</span>'
+    );
     return isset($badges[$status]) ? $badges[$status] : '<span class="badge badge-default">' . ucfirst($status) . '</span>';
 }
 
 function getReportTypeLabel($type) {
-    $labels = [
+    $labels = array(
         'missed_collection' => 'Missed Collection',
         'illegal_dumping' => 'Illegal Dumping',
         'overflowing_bins' => 'Overflowing Bins',
         'service_complaint' => 'Service Complaint',
         'suggestion' => 'Suggestion',
         'other' => 'Other'
-    ];
+    );
     return isset($labels[$type]) ? $labels[$type] : ucfirst(str_replace('_', ' ', $type));
 }
 
-function getNotificationTypeLabel($type) {
-    $labels = [
-        'schedule_update' => 'Schedule Update',
-        'emergency' => 'Emergency',
-        'general' => 'General',
-        'recycling_tip' => 'Recycling Tip',
-        'event' => 'Event',
-        'alert' => 'Alert'
-    ];
-    return isset($labels[$type]) ? $labels[$type] : ucfirst(str_replace('_', ' ', $type));
+function formatDate($date, $format = 'M d, Y H:i') {
+    if (empty($date)) return '';
+    $timestamp = is_numeric($date) ? (int)$date : strtotime($date);
+    if ($timestamp === false || $timestamp === -1) return '';
+    return date($format, $timestamp);
 }
 ?>
 <!DOCTYPE html>
@@ -108,323 +105,59 @@ function getNotificationTypeLabel($type) {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', sans-serif;
-            background: #f0f2f5;
-            color: #1a1a1a;
-            padding-top: 80px;
-            min-height: 100vh;
-        }
+        body { font-family: 'Inter', sans-serif; background: #f0f2f5; color: #1a1a1a; padding-top: 80px; min-height: 100vh; }
 
-        .navbar {
-            background: rgba(255, 255, 255, 0.98);
-            backdrop-filter: blur(10px);
-            box-shadow: 0 1px 20px rgba(0, 0, 0, 0.06);
-            padding: 0 40px;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 1000;
-            height: 80px;
-            display: flex;
-            align-items: center;
-            border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-        }
-
-        .navbar-container {
-            max-width: 1280px;
-            width: 100%;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .navbar-brand {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            text-decoration: none;
-        }
-
-        .navbar-brand .brand-icon {
-            width: 42px;
-            height: 42px;
-            background: linear-gradient(135deg, #2e7d32, #1b5e20);
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-size: 20px;
-        }
-
-        .navbar-brand .brand-text {
-            font-size: 22px;
-            font-weight: 800;
-            color: #1a1a1a;
-            letter-spacing: -0.5px;
-        }
-
+        .navbar { background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(10px); box-shadow: 0 1px 20px rgba(0, 0, 0, 0.06); padding: 0 40px; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; height: 80px; display: flex; align-items: center; border-bottom: 1px solid rgba(0, 0, 0, 0.04); }
+        .navbar-container { max-width: 1280px; width: 100%; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
+        .navbar-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+        .navbar-brand .brand-icon { width: 42px; height: 42px; background: linear-gradient(135deg, #2e7d32, #1b5e20); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; }
+        .navbar-brand .brand-text { font-size: 22px; font-weight: 800; color: #1a1a1a; letter-spacing: -0.5px; }
         .navbar-brand .brand-text span { color: #2e7d32; }
-        .admin-badge {
-            background: #ff6f00;
-            color: white;
-            font-size: 10px;
-            font-weight: 700;
-            padding: 2px 10px;
-            border-radius: 50px;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin-left: 4px;
-        }
+        .admin-badge { background: #ff6f00; color: white; font-size: 10px; font-weight: 700; padding: 2px 10px; border-radius: 50px; text-transform: uppercase; letter-spacing: 0.5px; margin-left: 4px; }
 
-        .navbar-menu {
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
+        .navbar-menu { display: flex; align-items: center; gap: 4px; }
+        .navbar-menu a { color: #4a4a4a; text-decoration: none; padding: 10px 18px; border-radius: 10px; font-weight: 500; font-size: 14px; transition: all 0.3s ease; display: flex; align-items: center; gap: 8px; }
+        .navbar-menu a:hover { background: rgba(46, 125, 50, 0.08); color: #2e7d32; }
+        .navbar-menu a.active { color: #2e7d32; background: rgba(46, 125, 50, 0.1); }
 
-        .navbar-menu a {
-            color: #4a4a4a;
-            text-decoration: none;
-            padding: 10px 18px;
-            border-radius: 10px;
-            font-weight: 500;
-            font-size: 14px;
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
+        .dropdown { position: relative; cursor: pointer; }
+        .dropdown-toggle { padding: 10px 18px; border-radius: 10px; transition: all 0.3s ease; display: flex; align-items: center; gap: 10px; font-weight: 500; font-size: 14px; color: #4a4a4a; background: none; border: none; font-family: 'Inter', sans-serif; cursor: pointer; }
+        .dropdown-toggle:hover { background: rgba(46, 125, 50, 0.08); color: #2e7d32; }
+        .dropdown-toggle .avatar { width: 32px; height: 32px; background: linear-gradient(135deg, #2e7d32, #1b5e20); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: white; font-weight: 600; font-size: 14px; }
 
-        .navbar-menu a:hover {
-            background: rgba(46, 125, 50, 0.08);
-            color: #2e7d32;
-        }
-
-        .navbar-menu a.active {
-            color: #2e7d32;
-            background: rgba(46, 125, 50, 0.1);
-        }
-
-        .dropdown {
-            position: relative;
-            cursor: pointer;
-        }
-
-        .dropdown-toggle {
-            padding: 10px 18px;
-            border-radius: 10px;
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-weight: 500;
-            font-size: 14px;
-            color: #4a4a4a;
-            background: none;
-            border: none;
-            font-family: 'Inter', sans-serif;
-            cursor: pointer;
-        }
-
-        .dropdown-toggle:hover {
-            background: rgba(46, 125, 50, 0.08);
-            color: #2e7d32;
-        }
-
-        .dropdown-toggle .avatar {
-            width: 32px;
-            height: 32px;
-            background: linear-gradient(135deg, #2e7d32, #1b5e20);
-            border-radius: 50%;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: white;
-            font-weight: 600;
-            font-size: 14px;
-        }
-
-        .dropdown-menu {
-            display: none;
-            position: absolute;
-            right: 0;
-            top: 100%;
-            background: white;
-            min-width: 220px;
-            border-radius: 12px;
-            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12);
-            margin-top: 8px;
-            padding: 8px 0;
-            border: 1px solid rgba(0, 0, 0, 0.04);
-        }
-
-        .dropdown:hover .dropdown-menu,
-        .dropdown.active .dropdown-menu { display: block; }
-
-        .dropdown-menu a {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 10px 20px;
-            color: #4a4a4a;
-            text-decoration: none;
-            transition: all 0.3s ease;
-            font-size: 14px;
-        }
-
-        .dropdown-menu a:hover {
-            background: #f8faf8;
-            color: #2e7d32;
-        }
-
+        .dropdown-menu { display: none; position: absolute; right: 0; top: 100%; background: white; min-width: 220px; border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.12); margin-top: 8px; padding: 8px 0; border: 1px solid rgba(0, 0, 0, 0.04); z-index: 100; }
+        .dropdown:hover .dropdown-menu, .dropdown.active .dropdown-menu { display: block; }
+        .dropdown-menu a { display: flex; align-items: center; gap: 12px; padding: 10px 20px; color: #4a4a4a; text-decoration: none; transition: all 0.3s ease; font-size: 14px; }
+        .dropdown-menu a:hover { background: #f8faf8; color: #2e7d32; }
         .dropdown-menu a i { width: 20px; text-align: center; }
         .dropdown-menu hr { border: none; border-top: 1px solid #e8e8e8; margin: 4px 0; }
-        
-        /* =============================================
-           ADMIN LOGOUT BUTTON STYLES
-           ============================================= */
-        .dropdown-menu .logout-link {
-            color: #d32f2f;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .dropdown-menu .logout-link:hover {
-            background: #ffebee;
-            color: #b71c1c;
-        }
-        .dropdown-menu .logout-link i {
-            color: #d32f2f;
-        }
-        .dropdown-menu .logout-link:hover i {
-            color: #b71c1c;
-        }
+        .dropdown-menu .logout-link { color: #d32f2f; font-weight: 600; cursor: pointer; }
+        .dropdown-menu .logout-link:hover { background: #ffebee; color: #b71c1c; }
+        .dropdown-menu .logout-link i { color: #d32f2f; }
 
-        .page-container {
-            max-width: 1280px;
-            margin: 0 auto;
-            padding: 24px 20px 40px;
-        }
-
-        .page-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 24px;
-            flex-wrap: wrap;
-            gap: 16px;
-        }
-
-        .page-header-left h1 {
-            font-size: 28px;
-            font-weight: 800;
-            color: #1a1a1a;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
+        .page-container { max-width: 1280px; margin: 0 auto; padding: 24px 20px 40px; }
+        .page-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+        .page-header-left h1 { font-size: 28px; font-weight: 800; color: #1a1a1a; display: flex; align-items: center; gap: 12px; }
         .page-header-left h1 i { color: #2e7d32; }
         .page-header-left .subtitle { color: #6c757d; font-size: 14px; margin-top: 2px; }
+        .page-header-right .admin-badge-large { background: #ff6f00; color: white; padding: 8px 20px; border-radius: 10px; font-weight: 600; font-size: 13px; display: flex; align-items: center; gap: 8px; }
 
-        .page-header-right .admin-badge-large {
-            background: #ff6f00;
-            color: white;
-            padding: 8px 20px;
-            border-radius: 10px;
-            font-weight: 600;
-            font-size: 13px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 20px;
-            margin-bottom: 30px;
-        }
-
-        .stat-card {
-            background: white;
-            border-radius: 16px;
-            padding: 24px;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
-            border: 1px solid rgba(0, 0, 0, 0.04);
-            transition: all 0.3s ease;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
-
-        .stat-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
-        }
-
-        .stat-card .stat-icon {
-            width: 52px;
-            height: 52px;
-            border-radius: 14px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 22px;
-            flex-shrink: 0;
-        }
-
+        .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 30px; }
+        .stat-card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04); border: 1px solid rgba(0, 0, 0, 0.04); transition: all 0.3s ease; display: flex; align-items: center; gap: 16px; }
+        .stat-card:hover { transform: translateY(-4px); box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08); }
+        .stat-card .stat-icon { width: 52px; height: 52px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
         .stat-card .stat-icon.green { background: rgba(46, 125, 50, 0.1); color: #2e7d32; }
         .stat-card .stat-icon.blue { background: rgba(25, 118, 210, 0.1); color: #1976d2; }
         .stat-card .stat-icon.orange { background: rgba(245, 124, 0, 0.1); color: #f57c00; }
         .stat-card .stat-icon.red { background: rgba(211, 47, 47, 0.1); color: #d32f2f; }
-
         .stat-card .stat-info { flex: 1; }
-        .stat-card .stat-info .stat-number {
-            font-size: 28px;
-            font-weight: 800;
-            color: #1a1a1a;
-            line-height: 1.2;
-        }
-        .stat-card .stat-info .stat-label {
-            font-size: 14px;
-            color: #6c757d;
-            font-weight: 500;
-        }
+        .stat-card .stat-info .stat-number { font-size: 28px; font-weight: 800; color: #1a1a1a; line-height: 1.2; }
+        .stat-card .stat-info .stat-label { font-size: 14px; color: #6c757d; font-weight: 500; }
 
-        .content-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 24px;
-        }
-
-        .card {
-            background: white;
-            border-radius: 16px;
-            padding: 24px;
-            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
-            border: 1px solid rgba(0, 0, 0, 0.04);
-        }
-
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 16px;
-        }
-
-        .card-header h3 {
-            font-size: 17px;
-            font-weight: 700;
-            color: #1a1a1a;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
+        .content-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .card { background: white; border-radius: 16px; padding: 24px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04); border: 1px solid rgba(0, 0, 0, 0.04); }
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+        .card-header h3 { font-size: 17px; font-weight: 700; color: #1a1a1a; display: flex; align-items: center; gap: 10px; }
         .card-header h3 i { color: #2e7d32; }
 
         .table-responsive { overflow-x: auto; }
@@ -433,70 +166,26 @@ function getNotificationTypeLabel($type) {
         table tbody td { padding: 10px 12px; border-bottom: 1px solid #f0f0f0; vertical-align: middle; }
         table tbody tr:hover { background: #f8faf8; }
 
-        .badge {
-            font-size: 11px;
-            font-weight: 600;
-            padding: 3px 12px;
-            border-radius: 50px;
-            display: inline-flex;
-            align-items: center;
-            gap: 4px;
-        }
-
+        .badge { font-size: 11px; font-weight: 600; padding: 3px 12px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px; }
         .badge-pending { background: #fff3e0; color: #f57c00; }
         .badge-progress { background: #e3f2fd; color: #1976d2; }
         .badge-resolved { background: #e8f5e9; color: #2e7d32; }
         .badge-rejected { background: #ffebee; color: #d32f2f; }
-        .badge-sent { background: #e8f5e9; color: #2e7d32; }
-        .badge-scheduled { background: #e3f2fd; color: #1976d2; }
-        .badge-draft { background: #f5f5f5; color: #6c757d; }
         .badge-default { background: #e8e8e8; color: #6c757d; }
 
         .empty-state { text-align: center; padding: 20px; color: #6c757d; }
         .empty-state i { font-size: 32px; color: #e0e0e0; display: block; margin-bottom: 8px; }
 
-        .quick-actions-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-            gap: 12px;
-        }
-
-        .quick-action-btn {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 20px 16px;
-            background: #f8faf8;
-            border-radius: 12px;
-            text-decoration: none;
-            color: #1a1a1a;
-            transition: all 0.3s ease;
-            border: 2px solid transparent;
-            gap: 8px;
-        }
-
-        .quick-action-btn:hover {
-            background: #e8f5e9;
-            border-color: #2e7d32;
-            transform: translateY(-2px);
-            box-shadow: 0 4px 16px rgba(46, 125, 50, 0.12);
-        }
-
-        .quick-action-btn i {
-            font-size: 28px;
-            color: #2e7d32;
-        }
-        .quick-action-btn span {
-            font-size: 13px;
-            font-weight: 500;
-            text-align: center;
-        }
+        .quick-actions-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+        .quick-action-btn { display: flex; flex-direction: column; align-items: center; padding: 20px 16px; background: #f8faf8; border-radius: 12px; text-decoration: none; color: #1a1a1a; transition: all 0.3s ease; border: 2px solid transparent; gap: 8px; }
+        .quick-action-btn:hover { background: #e8f5e9; border-color: #2e7d32; transform: translateY(-2px); box-shadow: 0 4px 16px rgba(46, 125, 50, 0.12); }
+        .quick-action-btn i { font-size: 28px; color: #2e7d32; }
+        .quick-action-btn span { font-size: 13px; font-weight: 500; text-align: center; }
 
         @media (max-width: 1024px) {
             .stats-grid { grid-template-columns: repeat(2, 1fr); }
             .content-grid { grid-template-columns: 1fr; }
         }
-
         @media (max-width: 768px) {
             .navbar { padding: 0 20px; height: 70px; }
             body { padding-top: 70px; }
@@ -515,14 +204,12 @@ function getNotificationTypeLabel($type) {
             .quick-actions-grid { grid-template-columns: repeat(2, 1fr); }
             .dropdown-menu { right: -20px; }
         }
-
         @media (max-width: 480px) {
             .navbar { padding: 0 12px; height: 60px; }
             body { padding-top: 60px; }
             .navbar-brand .brand-icon { width: 34px; height: 34px; font-size: 16px; }
             .navbar-brand .brand-text { font-size: 16px; }
             .navbar-menu a { padding: 4px 8px; font-size: 12px; }
-            .navbar-menu a .badge { font-size: 9px; padding: 1px 6px; }
             .dropdown-toggle { padding: 4px 8px; font-size: 12px; }
             .dropdown-toggle .avatar { width: 28px; height: 28px; font-size: 12px; }
             .page-container { padding: 16px 12px 30px; }
@@ -532,11 +219,9 @@ function getNotificationTypeLabel($type) {
             .card { padding: 16px; }
             .dropdown-menu { right: -30px; min-width: 180px; }
         }
-
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 4px; }
         ::-webkit-scrollbar-thumb { background: #c8e6c9; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #a5d6a7; }
     </style>
 </head>
 <body>
@@ -565,9 +250,6 @@ function getNotificationTypeLabel($type) {
                         <a href="../public/profile.php"><i class="fas fa-user"></i> My Profile</a>
                         <a href="settings.php"><i class="fas fa-cog"></i> Admin Settings</a>
                         <hr>
-                        <!-- =============================================
-                        ADMIN LOGOUT - Redirects to Admin Login
-                        ============================================= -->
                         <a href="#" class="logout-link" id="logoutBtn">
                             <i class="fas fa-sign-out-alt"></i> Logout
                         </a>
@@ -628,7 +310,7 @@ function getNotificationTypeLabel($type) {
                     <h3><i class="fas fa-bolt"></i> Quick Actions</h3>
                 </div>
                 <div class="quick-actions-grid">
-                    <a href="notifications.php?action=create" class="quick-action-btn">
+                    <a href="notifications.php" class="quick-action-btn">
                         <i class="fas fa-plus-circle"></i>
                         <span>New Notification</span>
                     </a>
@@ -658,9 +340,8 @@ function getNotificationTypeLabel($type) {
             <div class="card">
                 <div class="card-header">
                     <h3><i class="fas fa-users"></i> Recent Users</h3>
-                    <a href="users.php" style="color: #2e7d32; font-size: 13px; font-weight: 500; text-decoration: none;">View All <i class="fas fa-arrow-right"></i></a>
                 </div>
-                <?php if (empty($stats['recent_users'])): ?>
+                <?php if (empty($recentUsers)): ?>
                     <div class="empty-state">
                         <i class="fas fa-users"></i>
                         <p>No users registered yet</p>
@@ -669,14 +350,10 @@ function getNotificationTypeLabel($type) {
                     <div class="table-responsive">
                         <table>
                             <thead>
-                                <tr>
-                                    <th>Name</th>
-                                    <th>Email</th>
-                                    <th>Status</th>
-                                </tr>
+                                <tr><th>Name</th><th>Email</th><th>Status</th></tr>
                             </thead>
                             <tbody>
-                                <?php foreach ($stats['recent_users'] as $u): ?>
+                                <?php foreach ($recentUsers as $u): ?>
                                     <tr>
                                         <td><strong><?php echo htmlspecialchars($u['full_name']); ?></strong></td>
                                         <td><?php echo htmlspecialchars($u['email']); ?></td>
@@ -699,12 +376,9 @@ function getNotificationTypeLabel($type) {
         </div>
     </div>
 
-    <!-- =============================================
-    ADMIN LOGOUT SCRIPT
-    ============================================= -->
     <script>
         // =============================================
-        // ADMIN LOGOUT - Redirects to Admin Login
+        // ADMIN LOGOUT HANDLER
         // =============================================
         document.getElementById('logoutBtn')?.addEventListener('click', function(e) {
             e.preventDefault();
@@ -727,12 +401,6 @@ function getNotificationTypeLabel($type) {
         });
 
         console.log('🔐 Admin Dashboard loaded');
-        console.log('👤 Admin:', '<?php echo htmlspecialchars($user['full_name']); ?>');
-        console.log('📊 Total Users:', <?php echo $totalUsers + $totalAdmins; ?>);
-        console.log('📊 Total Notifications:', <?php echo $totalNotifications; ?>);
-        console.log('📊 Total Reports:', <?php echo $totalReports; ?>);
-        console.log('🚪 Click Logout to return to admin login');
     </script>
-
 </body>
 </html>

@@ -940,7 +940,7 @@ NAVIGATION
     <div class="navbar-container">
         <a href="index.php" class="navbar-brand">
             <i class="fas fa-trash-alt brand-icon"></i>
-            <div class="brand-text">Waste<span>Alert</span></div>
+            <div class="brand-text">Waste<span>Link</span></div>
         </a>
         
         <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle menu">
@@ -1247,7 +1247,7 @@ SCRIPTS
             document.querySelector('.mobile-toggle i').className = 'fas fa-bars';
         });
     });
-    
+
     // Smooth scroll for anchor links
     document.querySelectorAll('a[href^="#"]').forEach(function(anchor) {
         anchor.addEventListener('click', function(e) {

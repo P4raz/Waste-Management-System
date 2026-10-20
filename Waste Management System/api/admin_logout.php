@@ -6,7 +6,6 @@
 error_reporting(E_ALL);
 ini_set('display_errors', 0);
 
-// Start session if not already started
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -22,23 +21,7 @@ if (isset($_COOKIE[session_name()])) {
 // Destroy the session
 session_destroy();
 
-// =============================================
-// REDIRECT TO ADMIN LOGIN PAGE
-// =============================================
-
-// Check if it's an AJAX request
-if (!empty($_SERVER['HTTP_X_REQUESTED_WITH']) && 
-    strtolower($_SERVER['HTTP_X_REQUESTED_WITH']) == 'xmlhttprequest') {
-    header('Content-Type: application/json');
-    echo json_encode([
-        'status' => 'success',
-        'message' => 'Logged out successfully',
-        'redirect' => '../admin/login.php'
-    ]);
-    exit;
-}
-
-// Redirect to admin login page
+// Redirect to admin login page with success message
 header('Location: ../admin/login.php?success=' . urlencode('You have been logged out successfully.'));
 exit;
 ?>

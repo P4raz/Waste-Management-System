@@ -806,7 +806,7 @@ function formatDate($date, $format = 'M d, Y') {
         <div class="navbar-container">
             <a href="index.php" class="navbar-brand">
                 <div class="brand-icon"><i class="fas fa-trash-alt"></i></div>
-                <span class="brand-text">Waste<span>Alert</span></span>
+                <span class="brand-text">Waste<span>Link</span></span>
                 <span class="admin-badge">Admin</span>
             </a>
             <div class="navbar-menu">

@@ -1,6 +1,6 @@
 <?php
 // =============================================
-// USER DASHBOARD - COMPLETE FIXED VERSION
+// USER DASHBOARD - COMPLETE WITH LOGOUT
 // =============================================
 
 error_reporting(E_ALL);
@@ -8,9 +8,6 @@ ini_set('display_errors', 0);
 
 require_once __DIR__ . '/../includes/config.php';
 
-// =============================================
-// AUTHENTICATION CHECK
-// =============================================
 if (!isset($_SESSION['user_id']) || !$_SESSION['user_id']) {
     header('Location: index.php');
     exit;
@@ -19,7 +16,6 @@ if (!isset($_SESSION['user_id']) || !$_SESSION['user_id']) {
 $db = db();
 $userId = (int)$_SESSION['user_id'];
 
-// Verify user exists in database
 $user = $db->fetch(
     "SELECT * FROM users WHERE user_id = ? AND is_active = 1",
     [$userId]
@@ -35,27 +31,18 @@ if (!$user) {
     exit;
 }
 
-// =============================================
-// GET USER'S AREA NAME
-// =============================================
 $areaResult = $db->fetch(
     "SELECT area_id, area_name FROM areas WHERE area_id = ?",
     [$user['area_id']]
 );
-
 $area = array(
     'area_id' => isset($user['area_id']) ? $user['area_id'] : null,
     'area_name' => 'Not set'
 );
-
 if ($areaResult && is_array($areaResult)) {
-    $area['area_id'] = isset($areaResult['area_id']) ? $areaResult['area_id'] : $area['area_id'];
     $area['area_name'] = isset($areaResult['area_name']) ? $areaResult['area_name'] : 'Not set';
 }
 
-// =============================================
-// GET UNREAD NOTIFICATION COUNT
-// =============================================
 $unreadResult = $db->fetch(
     "SELECT COUNT(DISTINCT n.notification_id) as count
      FROM notifications n
@@ -70,9 +57,6 @@ $unreadResult = $db->fetch(
 );
 $unreadCount = ($unreadResult && isset($unreadResult['count'])) ? (int)$unreadResult['count'] : 0;
 
-// =============================================
-// GET RECENT NOTIFICATIONS
-// =============================================
 $recentNotifications = $db->fetchAll(
     "SELECT n.*, 
             CASE WHEN nd.read_at IS NOT NULL THEN 1 ELSE 0 END as is_read
@@ -94,32 +78,20 @@ $recentNotifications = $db->fetchAll(
      LIMIT 5",
     [$userId, $user['area_id']]
 );
+if (!is_array($recentNotifications)) $recentNotifications = array();
 
-if (!is_array($recentNotifications)) {
-    $recentNotifications = array();
-}
-
-// =============================================
-// GET REPORT COUNT
-// =============================================
 $reportResult = $db->fetch(
     "SELECT COUNT(*) as count FROM user_reports WHERE user_id = ?",
     [$userId]
 );
 $reportCount = ($reportResult && isset($reportResult['count'])) ? (int)$reportResult['count'] : 0;
 
-// =============================================
-// GET SCHEDULE COUNT
-// =============================================
 $scheduleResult = $db->fetch(
     "SELECT COUNT(*) as count FROM collection_schedule WHERE area_id = ? AND is_active = 1",
     [$user['area_id']]
 );
 $scheduleCount = ($scheduleResult && isset($scheduleResult['count'])) ? (int)$scheduleResult['count'] : 0;
 
-// =============================================
-// GET TODAY'S SCHEDULE
-// =============================================
 $today = (int)date('w');
 $todaySchedule = $db->fetchAll(
     "SELECT * FROM collection_schedule 
@@ -127,14 +99,8 @@ $todaySchedule = $db->fetchAll(
      ORDER BY collection_time",
     [$user['area_id'], $today]
 );
+if (!is_array($todaySchedule)) $todaySchedule = array();
 
-if (!is_array($todaySchedule)) {
-    $todaySchedule = array();
-}
-
-// =============================================
-// GET UPCOMING SCHEDULE
-// =============================================
 $upcomingSchedule = $db->fetchAll(
     "SELECT * FROM collection_schedule 
      WHERE area_id = ? AND is_active = 1
@@ -142,14 +108,7 @@ $upcomingSchedule = $db->fetchAll(
      LIMIT 7",
     [$user['area_id']]
 );
-
-if (!is_array($upcomingSchedule)) {
-    $upcomingSchedule = array();
-}
-
-// =============================================
-// HELPER FUNCTIONS
-// =============================================
+if (!is_array($upcomingSchedule)) $upcomingSchedule = array();
 
 function getNotificationIcon($type) {
     $icons = array(
@@ -173,11 +132,6 @@ function getPriorityBadge($priority) {
     return isset($badges[$priority]) ? $badges[$priority] : '';
 }
 
-function getDayName($day) {
-    $days = array('Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday');
-    return isset($days[$day]) ? $days[$day] : '';
-}
-
 function getShortDayName($day) {
     $days = array('Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat');
     return isset($days[$day]) ? $days[$day] : '';
@@ -192,17 +146,6 @@ function getWasteTypeIcon($type) {
         'electronic' => 'fa-laptop'
     );
     return isset($icons[$type]) ? $icons[$type] : 'fa-trash';
-}
-
-function getWasteTypeColor($type) {
-    $colors = array(
-        'general' => '#6c757d',
-        'recyclable' => '#2e7d32',
-        'organic' => '#f57c00',
-        'bulky' => '#1976d2',
-        'electronic' => '#7b1fa2'
-    );
-    return isset($colors[$type]) ? $colors[$type] : '#6c757d';
 }
 
 function getWasteTypeLabel($type) {
@@ -249,30 +192,9 @@ function safeSubstr($string, $length = 120) {
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
-        body {
-            font-family: 'Inter', sans-serif;
-            background: #f0f2f5;
-            color: #1a1a1a;
-            padding-top: 80px;
-            min-height: 100vh;
-        }
+        body { font-family: 'Inter', sans-serif; background: #f0f2f5; color: #1a1a1a; padding-top: 80px; min-height: 100vh; }
 
-        .navbar {
-            background: rgba(255, 255, 255, 0.98);
-            backdrop-filter: blur(10px);
-            box-shadow: 0 1px 20px rgba(0, 0, 0, 0.06);
-            padding: 0 40px;
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            z-index: 1000;
-            height: 80px;
-            display: flex;
-            align-items: center;
-            border-bottom: 1px solid rgba(0, 0, 0, 0.04);
-        }
-
+        .navbar { background: rgba(255, 255, 255, 0.98); backdrop-filter: blur(10px); box-shadow: 0 1px 20px rgba(0, 0, 0, 0.06); padding: 0 40px; position: fixed; top: 0; left: 0; right: 0; z-index: 1000; height: 80px; display: flex; align-items: center; border-bottom: 1px solid rgba(0, 0, 0, 0.04); }
         .navbar-container { max-width: 1280px; width: 100%; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; }
         .navbar-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
         .navbar-brand .brand-icon { width: 42px; height: 42px; background: linear-gradient(135deg, #2e7d32, #1b5e20); border-radius: 12px; display: flex; align-items: center; justify-content: center; color: white; font-size: 20px; }
@@ -296,61 +218,15 @@ function safeSubstr($string, $length = 120) {
         .dropdown-menu a:hover { background: #f8faf8; color: #2e7d32; }
         .dropdown-menu a i { width: 20px; text-align: center; }
         .dropdown-menu hr { border: none; border-top: 1px solid #e8e8e8; margin: 4px 0; }
-        
-        /* =============================================
-           LOGOUT BUTTON STYLES
-           ============================================= */
-        .dropdown-menu .logout-link {
-            color: #d32f2f;
-            font-weight: 600;
-            cursor: pointer;
-        }
-        .dropdown-menu .logout-link:hover {
-            background: #ffebee;
-            color: #b71c1c;
-        }
-        .dropdown-menu .logout-link i {
-            color: #d32f2f;
-        }
-        .dropdown-menu .logout-link:hover i {
-            color: #b71c1c;
-        }
+        .dropdown-menu .logout-link { color: #d32f2f; font-weight: 600; cursor: pointer; }
+        .dropdown-menu .logout-link:hover { background: #ffebee; color: #b71c1c; }
+        .dropdown-menu .logout-link i { color: #d32f2f; }
 
         .dashboard-container { max-width: 1280px; margin: 0 auto; padding: 24px 20px 40px; }
 
-        .welcome-section {
-            background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 50%, #388e3c 100%);
-            border-radius: 20px;
-            padding: 40px 48px;
-            color: white;
-            margin-bottom: 32px;
-            position: relative;
-            overflow: hidden;
-            box-shadow: 0 8px 32px rgba(46, 125, 50, 0.25);
-        }
-
-        .welcome-section::before {
-            content: '';
-            position: absolute;
-            top: -50%;
-            right: -10%;
-            width: 400px;
-            height: 400px;
-            background: rgba(255, 255, 255, 0.04);
-            border-radius: 50%;
-        }
-
-        .welcome-section::after {
-            content: '';
-            position: absolute;
-            bottom: -40%;
-            left: 10%;
-            width: 300px;
-            height: 300px;
-            background: rgba(255, 255, 255, 0.03);
-            border-radius: 50%;
-        }
-
+        .welcome-section { background: linear-gradient(135deg, #1b5e20 0%, #2e7d32 50%, #388e3c 100%); border-radius: 20px; padding: 40px 48px; color: white; margin-bottom: 32px; position: relative; overflow: hidden; box-shadow: 0 8px 32px rgba(46, 125, 50, 0.25); }
+        .welcome-section::before { content: ''; position: absolute; top: -50%; right: -10%; width: 400px; height: 400px; background: rgba(255, 255, 255, 0.04); border-radius: 50%; }
+        .welcome-section::after { content: ''; position: absolute; bottom: -40%; left: 10%; width: 300px; height: 300px; background: rgba(255, 255, 255, 0.03); border-radius: 50%; }
         .welcome-content { position: relative; z-index: 1; }
         .welcome-content .greeting { font-size: 14px; opacity: 0.85; font-weight: 500; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 4px; }
         .welcome-content h1 { font-size: 32px; font-weight: 800; margin-bottom: 4px; letter-spacing: -0.5px; }
@@ -417,7 +293,6 @@ function safeSubstr($string, $length = 120) {
         .schedule-type.type-electronic { background: #e1bee7; color: #7b1fa2; }
         .schedule-item .schedule-status { font-size: 12px; font-weight: 500; padding: 4px 12px; border-radius: 50px; flex-shrink: 0; }
         .schedule-status.status-today { background: #c8e6c9; color: #2e7d32; }
-        .schedule-status.status-upcoming { background: #e3f2fd; color: #1976d2; }
 
         .quick-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
         .quick-action-btn { display: flex; flex-direction: column; align-items: center; padding: 18px 12px; background: #f8faf8; border-radius: 12px; text-decoration: none; color: #1a1a1a; transition: all 0.3s ease; border: 2px solid transparent; gap: 8px; }
@@ -440,7 +315,6 @@ function safeSubstr($string, $length = 120) {
             .stats-grid { grid-template-columns: repeat(2, 1fr); }
             .content-grid { grid-template-columns: 1fr; }
         }
-
         @media (max-width: 768px) {
             .navbar { padding: 0 20px; height: 70px; }
             body { padding-top: 70px; }
@@ -457,7 +331,6 @@ function safeSubstr($string, $length = 120) {
             .card { padding: 18px; }
             .dropdown-menu { right: -20px; }
         }
-
         @media (max-width: 480px) {
             .navbar { padding: 0 12px; height: 60px; }
             body { padding-top: 60px; }
@@ -488,11 +361,9 @@ function safeSubstr($string, $length = 120) {
             .dashboard-container { padding: 16px 12px; }
             .dropdown-menu { right: -30px; min-width: 180px; }
         }
-
         ::-webkit-scrollbar { width: 8px; height: 8px; }
         ::-webkit-scrollbar-track { background: #f0f0f0; border-radius: 4px; }
         ::-webkit-scrollbar-thumb { background: #c8e6c9; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #a5d6a7; }
     </style>
 </head>
 <body>
@@ -506,9 +377,7 @@ function safeSubstr($string, $length = 120) {
             <div class="navbar-menu">
                 <a href="dashboard.php" class="active"><i class="fas fa-home"></i><span>Dashboard</span></a>
                 <a href="notifications.php"><i class="fas fa-bell"></i><span>Alerts</span>
-                    <?php if ($unreadCount > 0): ?>
-                        <span class="badge"><?php echo $unreadCount; ?></span>
-                    <?php endif; ?>
+                    <?php if ($unreadCount > 0): ?><span class="badge"><?php echo $unreadCount; ?></span><?php endif; ?>
                 </a>
                 <a href="schedule.php"><i class="fas fa-calendar-alt"></i><span>Schedule</span></a>
                 <a href="report.php"><i class="fas fa-flag"></i><span>Report</span></a>
@@ -533,8 +402,6 @@ function safeSubstr($string, $length = 120) {
     </nav>
 
     <div class="dashboard-container">
-
-        <!-- Welcome Section -->
         <div class="welcome-section">
             <div class="welcome-content">
                 <div class="greeting"><i class="fas fa-sun" style="margin-right: 6px;"></i> <?php echo getGreeting(); ?></div>
@@ -542,12 +409,11 @@ function safeSubstr($string, $length = 120) {
                 <p>Stay updated with waste management in your area</p>
                 <div class="area-badge">
                     <i class="fas fa-map-marker-alt"></i>
-                    <?php echo htmlspecialchars($area['area_name'] ?? 'Area not set'); ?>
+                    <?php echo htmlspecialchars($area['area_name']); ?>
                 </div>
             </div>
         </div>
 
-        <!-- Stats Grid -->
         <div class="stats-grid">
             <div class="stat-card">
                 <div class="stat-icon green"><i class="fas fa-bell"></i></div>
@@ -581,7 +447,6 @@ function safeSubstr($string, $length = 120) {
             </div>
         </div>
 
-        <!-- Main Content Grid -->
         <div class="content-grid">
             <div>
                 <div class="card">
@@ -597,7 +462,6 @@ function safeSubstr($string, $length = 120) {
                         </div>
                     <?php else: ?>
                         <?php foreach ($recentNotifications as $notification): ?>
-                            <!-- FIXED: Removed the extra ']' after unread -->
                             <div class="notification-item <?php echo isset($notification['is_read']) && $notification['is_read'] ? 'read' : 'unread'; ?> <?php echo isset($notification['priority']) ? $notification['priority'] : ''; ?>">
                                 <div class="notif-header">
                                     <div class="notif-title">
@@ -611,15 +475,10 @@ function safeSubstr($string, $length = 120) {
                                         <?php echo getPriorityBadge(isset($notification['priority']) ? $notification['priority'] : ''); ?>
                                     </div>
                                 </div>
-                                <div class="notif-message">
-                                    <?php echo safeSubstr(isset($notification['message']) ? $notification['message'] : '', 120); ?>
-                                </div>
+                                <div class="notif-message"><?php echo safeSubstr(isset($notification['message']) ? $notification['message'] : '', 120); ?></div>
                                 <div class="notif-meta">
                                     <span><i class="far fa-clock"></i> <?php echo formatDate(isset($notification['sent_at']) ? $notification['sent_at'] : (isset($notification['created_at']) ? $notification['created_at'] : '')); ?></span>
                                     <span><i class="fas fa-tag"></i> <?php echo ucfirst(str_replace('_', ' ', isset($notification['type']) ? $notification['type'] : '')); ?></span>
-                                    <?php if (isset($notification['priority']) && $notification['priority'] === 'urgent'): ?>
-                                        <span style="color: #d32f2f;"><i class="fas fa-exclamation-circle"></i> Action Required</span>
-                                    <?php endif; ?>
                                 </div>
                             </div>
                         <?php endforeach; ?>
@@ -652,18 +511,10 @@ function safeSubstr($string, $length = 120) {
                                     <span class="day-name"><?php echo $isToday ? 'Today' : ''; ?></span>
                                 </div>
                                 <div class="schedule-info">
-                                    <div class="schedule-title">
-                                        <?php echo getWasteTypeLabel(isset($schedule['waste_type']) ? $schedule['waste_type'] : ''); ?>
-                                        <?php if ($isToday): ?>
-                                            <span style="color: #2e7d32; font-size: 12px; font-weight: 600;"><i class="fas fa-clock"></i> Today</span>
-                                        <?php endif; ?>
-                                    </div>
+                                    <div class="schedule-title"><?php echo getWasteTypeLabel(isset($schedule['waste_type']) ? $schedule['waste_type'] : ''); ?></div>
                                     <div class="schedule-time">
                                         <i class="far fa-clock"></i>
                                         <?php echo isset($schedule['collection_time']) ? date('h:i A', strtotime($schedule['collection_time'])) : 'N/A'; ?>
-                                        <?php if (!empty($schedule['route_notes'])): ?>
-                                            &middot; <?php echo htmlspecialchars($schedule['route_notes']); ?>
-                                        <?php endif; ?>
                                     </div>
                                 </div>
                                 <span class="schedule-type type-<?php echo isset($schedule['waste_type']) ? $schedule['waste_type'] : 'general'; ?>">
@@ -733,35 +584,22 @@ function safeSubstr($string, $length = 120) {
         </div>
     </div>
 
-    <!-- =============================================
-    LOGOUT SCRIPT - Redirects to Landing Page
-    ============================================= -->
     <script>
         // =============================================
         // LOGOUT HANDLER - Redirects to Landing Page
         // =============================================
         document.getElementById('logoutBtn')?.addEventListener('click', function(e) {
             e.preventDefault();
-            
-            // Show confirmation dialog
             if (confirm('Are you sure you want to logout?')) {
-                // Redirect to logout handler which redirects to landing page
                 window.location.href = '../api/logout.php';
             }
         });
 
-        // =============================================
-        // DROPDOWN TOGGLE FOR MOBILE
-        // =============================================
         document.querySelector('.dropdown-toggle')?.addEventListener('click', function(e) {
             e.stopPropagation();
-            var dropdown = this.closest('.dropdown');
-            dropdown.classList.toggle('active');
+            this.closest('.dropdown').classList.toggle('active');
         });
 
-        // =============================================
-        // CLOSE DROPDOWN WHEN CLICKING OUTSIDE
-        // =============================================
         document.addEventListener('click', function(e) {
             if (!e.target.closest('.dropdown')) {
                 document.querySelectorAll('.dropdown').forEach(function(el) {
@@ -770,19 +608,7 @@ function safeSubstr($string, $length = 120) {
             }
         });
 
-        // =============================================
-        // AUTO-REFRESH NOTIFICATIONS EVERY 60 SECONDS
-        // =============================================
-        var refreshInterval = setInterval(function() {
-            location.reload();
-        }, 60000);
-
-        console.log('🔄 Dashboard loaded successfully');
-        console.log('👤 User:', '<?php echo htmlspecialchars($user['full_name']); ?>');
-        console.log('📍 Area:', '<?php echo htmlspecialchars($area['area_name'] ?? 'Not set'); ?>');
-        console.log('📊 Unread:', <?php echo $unreadCount; ?>);
-        console.log('🚪 Click Logout to return to the landing page');
+        setInterval(function() { location.reload(); }, 60000);
     </script>
-
 </body>
 </html>
